@@ -1,0 +1,2199 @@
+<!DOCTYPE html>
+<html lang="en" class="dark-ui">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Contact Center Staffing &amp; Seats Calculator</title>
+  <meta name="description" content="One-page contact center staffing and seats calculator using Erlang-C from daily call volumes (Mon–Thu, Fri, Sat, Sun), queue and agent working hours, AHT, shrinkage, and target service level." />
+  <meta name="theme-color" content="#0b1017" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1017'/%3E%3Crect x='4' y='4' width='56' height='56' rx='11' fill='%23121923' stroke='%2338bdf8' stroke-width='2.5'/%3E%3Crect x='14' y='34' width='9' height='16' rx='2' fill='%2338bdf8'/%3E%3Crect x='27.5' y='24' width='9' height='26' rx='2' fill='%2334d399'/%3E%3Crect x='41' y='15' width='9' height='35' rx='2' fill='%23fbbf24'/%3E%3C/svg%3E" />
+  <style>
+    /* Preflight essentials (100% offline, zero external dependencies) */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      border-width: 0;
+      border-style: solid;
+      border-color: var(--border, #243244);
+    }
+
+    html {
+      line-height: 1.5;
+      -webkit-text-size-adjust: 100%;
+      tab-size: 4;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+    }
+
+    body {
+      margin: 0;
+      line-height: inherit;
+    }
+
+    h1, h2, h3, h4, h5, h6 {
+      font-size: inherit;
+      font-weight: inherit;
+      margin: 0;
+    }
+
+    p {
+      margin: 0;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-feature-settings: inherit;
+      font-variation-settings: inherit;
+      font-size: 100%;
+      font-weight: inherit;
+      line-height: inherit;
+      letter-spacing: inherit;
+      color: inherit;
+      margin: 0;
+      padding: 0;
+    }
+
+    button {
+      background-color: transparent;
+      background-image: none;
+      text-transform: none;
+    }
+
+    button, [type="button"] {
+      -webkit-appearance: button;
+      cursor: pointer;
+    }
+
+    table {
+      text-indent: 0;
+      border-color: inherit;
+      border-collapse: collapse;
+    }
+
+    svg {
+      display: block;
+      vertical-align: middle;
+    }
+
+    sub {
+      font-size: 75%;
+      line-height: 0;
+      position: relative;
+      vertical-align: baseline;
+      bottom: -0.25em;
+    }
+
+    strong {
+      font-weight: bolder;
+    }
+
+    /* Self-contained utility classes matching the calculator layout */
+    .block { display: block; }
+    .flex { display: flex; }
+    .inline-flex { display: inline-flex; }
+    .grid { display: grid; }
+    .hidden { display: none; }
+
+    .flex-col { flex-direction: column; }
+    .flex-wrap { flex-wrap: wrap; }
+    .items-center { align-items: center; }
+    .items-baseline { align-items: baseline; }
+    .justify-between { justify-content: space-between; }
+    .shrink-0 { flex-shrink: 0; }
+
+    .relative { position: relative; }
+    .absolute { position: absolute; }
+    .z-10 { z-index: 10; }
+
+    .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+    .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .col-span-2 { grid-column: span 2 / span 2; }
+    .col-span-3 { grid-column: span 3 / span 3; }
+    .col-span-6 { grid-column: span 6 / span 6; }
+
+    .gap-0\.5 { gap: 0.125rem; }
+    .gap-1\.5 { gap: 0.375rem; }
+    .gap-2 { gap: 0.5rem; }
+    .gap-2\.5 { gap: 0.625rem; }
+    .gap-3 { gap: 0.75rem; }
+    .gap-4 { gap: 1rem; }
+    .gap-6 { gap: 1.5rem; }
+    .gap-x-6 { column-gap: 1.5rem; }
+    .gap-y-5 { row-gap: 1.25rem; }
+
+    .space-y-0\.5 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.125rem; }
+    .space-y-1 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.25rem; }
+    .space-y-1\.5 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.375rem; }
+    .space-y-2 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.5rem; }
+    .space-y-2\.5 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.625rem; }
+    .space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.75rem; }
+    .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: 1rem; }
+    .space-y-5 > :not([hidden]) ~ :not([hidden]) { margin-top: 1.25rem; }
+    .space-y-6 > :not([hidden]) ~ :not([hidden]) { margin-top: 1.5rem; }
+
+    .divide-y > :not([hidden]) ~ :not([hidden]) {
+      border-top-width: 1px;
+      border-bottom-width: 0;
+    }
+    .divide-\[var\(--border\)\] > :not([hidden]) ~ :not([hidden]) {
+      border-color: var(--border);
+    }
+
+    .w-2\.5 { width: 0.625rem; }
+    .w-3 { width: 0.75rem; }
+    .w-3\.5 { width: 0.875rem; }
+    .w-4 { width: 1rem; }
+    .w-6 { width: 1.5rem; }
+    .w-14 { width: 3.5rem; }
+    .w-20 { width: 5rem; }
+    .w-full { width: 100%; }
+    .min-w-\[480px\] { min-width: 480px; }
+    .min-w-\[540px\] { min-width: 540px; }
+    .max-w-2xl { max-width: 42rem; }
+    .max-w-6xl { max-width: 72rem; }
+
+    .h-2\.5 { height: 0.625rem; }
+    .h-3\.5 { height: 0.875rem; }
+    .h-auto { height: auto; }
+    .h-full { height: 100%; }
+
+    .mx-auto { margin-left: auto; margin-right: auto; }
+    .-mx-1 { margin-left: -0.25rem; margin-right: -0.25rem; }
+    .mb-0\.5 { margin-bottom: 0.125rem; }
+    .ml-1 { margin-left: 0.25rem; }
+    .ml-1\.5 { margin-left: 0.375rem; }
+
+    .p-0\.5 { padding: 0.125rem; }
+    .p-4 { padding: 1rem; }
+    .p-5 { padding: 1.25rem; }
+    .px-1 { padding-left: 0.25rem; padding-right: 0.25rem; }
+    .px-1\.5 { padding-left: 0.375rem; padding-right: 0.375rem; }
+    .px-2 { padding-left: 0.5rem; padding-right: 0.5rem; }
+    .px-2\.5 { padding-left: 0.625rem; padding-right: 0.625rem; }
+    .px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
+    .py-0\.5 { padding-top: 0.125rem; padding-bottom: 0.125rem; }
+    .py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+    .py-1\.5 { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+    .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+    .py-2\.5 { padding-top: 0.625rem; padding-bottom: 0.625rem; }
+    .py-4 { padding-top: 1rem; padding-bottom: 1rem; }
+    .pt-4 { padding-top: 1rem; }
+    .pt-5 { padding-top: 1.25rem; }
+    .pb-4 { padding-bottom: 1rem; }
+    .pl-2 { padding-left: 0.5rem; }
+    .pl-3 { padding-left: 0.75rem; }
+    .pr-3 { padding-right: 0.75rem; }
+
+    .border-t { border-top-width: 1px; }
+    .border-b { border-bottom-width: 1px; }
+    .border-l { border-left-width: 1px; }
+    .border-dashed { border-style: dashed; }
+    .border-collapse { border-collapse: collapse; }
+    .border-\[var\(--border\)\] { border-color: var(--border); }
+    .border-\[var\(--foreground\)\] { border-color: var(--foreground); }
+
+    .rounded-sm { border-radius: 0.125rem; }
+    .rounded { border-radius: 0.25rem; }
+    .rounded-md { border-radius: 0.375rem; }
+    .rounded-lg { border-radius: 0.5rem; }
+    .rounded-t-lg { border-top-left-radius: 0.5rem; border-top-right-radius: 0.5rem; }
+    .rounded-b-lg { border-bottom-left-radius: 0.5rem; border-bottom-right-radius: 0.5rem; }
+    .rounded-full { border-radius: 9999px; }
+
+    .bg-\[var\(--border\)\] { background-color: var(--border); }
+    .opacity-60 { opacity: 0.6; }
+    .overflow-hidden { overflow: hidden; }
+    .overflow-x-auto { overflow-x: auto; }
+    .select-none { user-select: none; -webkit-user-select: none; }
+    .cursor-pointer { cursor: pointer; }
+    .whitespace-nowrap { white-space: nowrap; }
+    .align-middle { vertical-align: middle; }
+
+    .font-sans { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif; }
+    .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+    .font-normal { font-weight: 400; }
+    .font-medium { font-weight: 500; }
+    .font-semibold { font-weight: 600; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    .text-xs { font-size: 0.75rem; line-height: 1rem; }
+    .text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+    .text-base { font-size: 1rem; line-height: 1.5rem; }
+    .text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+    .text-2xl { font-size: 1.5rem; line-height: 2rem; }
+    .text-5xl { font-size: 3rem; line-height: 1; }
+
+    .text-left { text-align: left; }
+    .text-center { text-align: center; }
+    .text-right { text-align: right; }
+    .uppercase { text-transform: uppercase; }
+    .tracking-tight { letter-spacing: -0.025em; }
+    .tracking-wide { letter-spacing: 0.025em; }
+    .leading-snug { line-height: 1.375; }
+
+    .text-\[var\(--foreground\)\] { color: var(--foreground); }
+    .text-\[var\(--muted-foreground\)\] { color: var(--muted-foreground); }
+
+    @media (min-width: 640px) {
+      .sm\:hidden { display: none; }
+      .sm\:flex-row { flex-direction: row; }
+      .sm\:items-center { align-items: center; }
+      .sm\:items-end { align-items: flex-end; }
+      .sm\:justify-start { justify-content: flex-start; }
+      .sm\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .sm\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .sm\:grid-cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+      .sm\:grid-cols-12 { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+      .sm\:col-span-1 { grid-column: span 1 / span 1; }
+      .sm\:col-span-2 { grid-column: span 2 / span 2; }
+      .sm\:col-span-3 { grid-column: span 3 / span 3; }
+      .sm\:col-span-6 { grid-column: span 6 / span 6; }
+      .sm\:gap-3 { gap: 0.75rem; }
+      .sm\:p-6 { padding: 1.5rem; }
+      .sm\:pl-6 { padding-left: 1.5rem; }
+      .sm\:pt-0 { padding-top: 0; }
+      .sm\:border-l { border-left-width: 1px; }
+      .sm\:border-t-0 { border-top-width: 0; }
+      .sm\:border-\[var\(--border\)\] { border-color: var(--border); }
+      .sm\:w-28 { width: 7rem; }
+      .sm\:text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+      .sm\:text-3xl { font-size: 1.875rem; line-height: 2.25rem; }
+    }
+
+    @media (min-width: 768px) {
+      .md\:grid { display: grid; }
+      .md\:grid-cols-12 { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+      .md\:flex-row { flex-direction: row; }
+      .md\:items-center { align-items: center; }
+    }
+
+    @media (min-width: 1024px) {
+      .lg\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .lg\:col-span-3 { grid-column: span 3 / span 3; }
+      .lg\:p-8 { padding: 2rem; }
+    }
+
+    @media print {
+      body {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .surface-card {
+        box-shadow: none;
+        break-inside: avoid;
+      }
+    }
+
+    html.dark-ui,
+    body.dark-ui {
+      color-scheme: dark;
+      --background: #0b1017;
+      --card: #121923;
+      --card-elevated: #16202d;
+      --border: #243244;
+      --foreground: #f1f5f9;
+      --muted-foreground: #94a3b8;
+      --primary: #38bdf8;
+      --warning: #fbbf24;
+      --chart-1: #38bdf8;
+      --chart-2: #34d399;
+      --chart-3: #fbbf24;
+      --input-bg: #182636;
+      --input-bg-hover: #1d2f44;
+      --input-bg-focus: #1f344c;
+      --input-border: rgba(56, 189, 248, 0.62);
+      --input-border-hover: rgba(56, 189, 248, 0.92);
+      --input-ring: rgba(56, 189, 248, 0.28);
+      --track-bg: #263547;
+    }
+
+    body {
+      background-color: var(--background);
+      color: var(--foreground);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+
+    .surface-card {
+      background-color: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+    }
+
+    .inputs-card {
+      background-color: var(--card-elevated);
+      border: 1px solid #2b3c52;
+    }
+
+    .inputs-badge {
+      background-color: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.34);
+    }
+
+    /* Highlighted editable input fields */
+    .subtle-input {
+      background-color: var(--input-bg);
+      border: 1.5px solid var(--input-border);
+      color: #f8fafc;
+      font-weight: 600;
+      border-radius: 8px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 0 0 1px rgba(56, 189, 248, 0.08);
+      transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .subtle-input:hover {
+      background-color: var(--input-bg-hover);
+      border-color: var(--input-border-hover);
+    }
+
+    .subtle-input:focus {
+      outline: none;
+      background-color: var(--input-bg-focus);
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--input-ring), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    /* Gentle active-row highlight while editing */
+    .day-input-row {
+      padding: 0.35rem 0.5rem;
+      margin: 0 -0.5rem;
+      border-radius: 9px;
+      border: 1px solid transparent;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .day-input-row:hover {
+      background-color: rgba(56, 189, 248, 0.05);
+    }
+
+    .day-input-row:focus-within {
+      background-color: rgba(56, 189, 248, 0.09);
+      border-color: rgba(56, 189, 248, 0.25);
+    }
+
+    /* Custom clean range slider with dynamic filled track */
+    input[type="range"].wfm-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--track-bg);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].wfm-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: var(--primary);
+      border: 2.5px solid #0b1017;
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45), 0 2px 6px rgba(0, 0, 0, 0.45);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    input[type="range"].wfm-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+      box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.2), 0 2px 8px rgba(0, 0, 0, 0.5);
+    }
+
+    input[type="range"].wfm-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: var(--primary);
+      border: 2.5px solid #0b1017;
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45), 0 2px 6px rgba(0, 0, 0, 0.45);
+      transition: transform 0.12s ease;
+    }
+
+    input[type="range"].wfm-slider:focus-visible::-webkit-slider-thumb {
+      box-shadow: 0 0 0 4px var(--input-ring);
+    }
+
+    .seg-btn {
+      color: var(--muted-foreground);
+      transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .seg-btn:hover {
+      color: var(--foreground);
+    }
+
+    .seg-btn[aria-pressed="true"] {
+      background-color: #213247;
+      color: #f8fafc;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(56, 189, 248, 0.35);
+    }
+
+    .seg-track {
+      background-color: #0d141e;
+      border: 1px solid var(--border);
+    }
+
+    .action-btn {
+      border: 1px solid #2b3c52;
+      background-color: var(--card);
+      color: var(--foreground);
+      transition: all 0.15s ease;
+    }
+
+    .action-btn:hover {
+      border-color: rgba(56, 189, 248, 0.65);
+      background-color: rgba(56, 189, 248, 0.1);
+    }
+
+    .warn-banner {
+      background-color: rgba(251, 191, 36, 0.12);
+      color: #fde68a;
+      border: 1px solid rgba(251, 191, 36, 0.35);
+    }
+
+    .peak-row {
+      background-color: rgba(56, 189, 248, 0.09);
+    }
+
+    .peak-badge {
+      background-color: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.28);
+    }
+
+    .sl-ok-badge {
+      background-color: rgba(52, 211, 153, 0.14);
+      color: #6ee7b7;
+      border: 1px solid rgba(52, 211, 153, 0.3);
+    }
+
+    .sl-goal-badge {
+      background-color: rgba(251, 191, 36, 0.14);
+      color: #fde68a;
+      border: 1px solid rgba(251, 191, 36, 0.32);
+    }
+
+    .sl-min-row {
+      background-color: rgba(52, 211, 153, 0.08);
+    }
+
+    .tooltip-box {
+      background-color: #0e1621;
+      border: 1px solid #334861;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.48);
+      pointer-events: none;
+    }
+
+    .bar-seg {
+      transition: width 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.15s ease;
+    }
+
+    .qh-slider-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      flex: 1;
+      min-width: 110px;
+    }
+
+    .qh-float-tip {
+      position: absolute;
+      bottom: calc(100% + 9px);
+      transform: translateX(-50%);
+      background-color: #0e1621;
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      color: #f8fafc;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 12px;
+      line-height: 1.3;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.14s ease;
+      z-index: 20;
+    }
+
+    .qh-slider-wrap:hover .qh-float-tip,
+    .qh-slider-wrap:focus-within .qh-float-tip,
+    .qh-slider-wrap.is-dragging .qh-float-tip {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body class="dark-ui p-4 sm:p-6 lg:p-8">
+  <main class="max-w-6xl mx-auto space-y-6">
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-[var(--border)]">
+      <div class="space-y-1">
+        <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--foreground)]">
+          Contact Center Staffing &amp; Seats Calculator
+        </h1>
+        <p class="text-sm text-[var(--muted-foreground)] max-w-2xl">
+          Size daily and weekly headcount plus required physical seats via Erlang-C from calls per day across the week, operating hours, AHT, shrinkage, and target service level. Occupancy is reported as an output.
+        </p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="copy-summary-btn" type="button" class="action-btn px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+          <span id="copy-btn-label">Copy summary</span>
+        </button>
+        <button id="reset-btn" type="button" class="action-btn px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer">
+          Reset
+        </button>
+      </div>
+    </header>
+
+    <!-- Section 1: Inputs -->
+    <section class="surface-card inputs-card p-5 sm:p-6 space-y-5" aria-label="Calculator inputs">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <h2 class="text-sm font-semibold tracking-wide uppercase text-[var(--foreground)]">Inputs</h2>
+          <span class="inputs-badge px-2 py-0.5 rounded-full text-xs font-medium">Editable</span>
+        </div>
+        <span id="weekly-calls-total" class="text-xs font-mono tabular-nums text-[var(--muted-foreground)]">18,800 / wk</span>
+      </div>
+
+      <!-- Daily Call Volume & Queue Open Hours -->
+      <div class="space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
+            Calls &amp; Queue Open Hours per Day
+          </div>
+          <span class="text-xs text-[var(--muted-foreground)]">0–24 hrs open per day</span>
+        </div>
+
+        <!-- Column Headers (desktop) -->
+        <div class="hidden md:grid md:grid-cols-12 gap-3 px-2 text-xs text-[var(--muted-foreground)] font-medium">
+          <div class="col-span-3">Day Group</div>
+          <div class="col-span-3">Calls / day</div>
+          <div class="col-span-6 text-right">Queue open hrs / day</div>
+        </div>
+
+        <div class="space-y-2">
+          <!-- Mon-Thu -->
+          <div class="day-input-row grid grid-cols-1 sm:grid-cols-12 gap-2.5 sm:gap-3 items-center py-2.5 px-2">
+            <label for="calls-mon-thu" class="sm:col-span-3 text-sm text-[var(--foreground)] flex items-center gap-1.5 font-medium">
+              Monday to Thursday
+              <span class="text-xs font-mono text-[var(--muted-foreground)] font-normal">×4</span>
+            </label>
+            <div class="sm:col-span-3 flex items-center gap-1.5">
+              <input id="calls-mon-thu" type="number" min="0" max="500000" step="10" value="3400" class="subtle-input w-full sm:w-28 px-2.5 py-1.5 text-right font-mono text-sm tabular-nums" aria-label="Monday to Thursday calls per day" />
+              <span class="text-xs text-[var(--muted-foreground)] shrink-0">/ day</span>
+            </div>
+            <div class="sm:col-span-6 flex items-center gap-3">
+              <label for="hrs-mon-thu" class="sm:hidden text-xs text-[var(--muted-foreground)] shrink-0">Queue hrs</label>
+              <div class="qh-slider-wrap">
+                <input id="hrs-mon-thu" type="range" min="0" max="24" step="0.5" value="8" class="wfm-slider" aria-label="Monday to Thursday queue open hours per day" />
+                <span class="qh-float-tip font-mono tabular-nums">8 hrs</span>
+              </div>
+              <span id="hrs-val-mon-thu" class="font-mono text-xs sm:text-sm tabular-nums text-[var(--foreground)] font-medium w-14 text-right shrink-0">8 hrs</span>
+            </div>
+          </div>
+
+          <!-- Friday -->
+          <div class="day-input-row grid grid-cols-1 sm:grid-cols-12 gap-2.5 sm:gap-3 items-center py-2.5 px-2">
+            <label for="calls-fri" class="sm:col-span-3 text-sm text-[var(--foreground)] flex items-center gap-1.5 font-medium">
+              Friday
+              <span class="text-xs font-mono text-[var(--muted-foreground)] font-normal">×1</span>
+            </label>
+            <div class="sm:col-span-3 flex items-center gap-1.5">
+              <input id="calls-fri" type="number" min="0" max="500000" step="10" value="3000" class="subtle-input w-full sm:w-28 px-2.5 py-1.5 text-right font-mono text-sm tabular-nums" aria-label="Friday calls per day" />
+              <span class="text-xs text-[var(--muted-foreground)] shrink-0">/ day</span>
+            </div>
+            <div class="sm:col-span-6 flex items-center gap-3">
+              <label for="hrs-fri" class="sm:hidden text-xs text-[var(--muted-foreground)] shrink-0">Queue hrs</label>
+              <div class="qh-slider-wrap">
+                <input id="hrs-fri" type="range" min="0" max="24" step="0.5" value="8" class="wfm-slider" aria-label="Friday queue open hours per day" />
+                <span class="qh-float-tip font-mono tabular-nums">8 hrs</span>
+              </div>
+              <span id="hrs-val-fri" class="font-mono text-xs sm:text-sm tabular-nums text-[var(--foreground)] font-medium w-14 text-right shrink-0">8 hrs</span>
+            </div>
+          </div>
+
+          <!-- Saturday -->
+          <div class="day-input-row grid grid-cols-1 sm:grid-cols-12 gap-2.5 sm:gap-3 items-center py-2.5 px-2">
+            <label for="calls-sat" class="sm:col-span-3 text-sm text-[var(--foreground)] flex items-center gap-1.5 font-medium">
+              Saturday
+              <span class="text-xs font-mono text-[var(--muted-foreground)] font-normal">×1</span>
+            </label>
+            <div class="sm:col-span-3 flex items-center gap-1.5">
+              <input id="calls-sat" type="number" min="0" max="500000" step="10" value="2200" class="subtle-input w-full sm:w-28 px-2.5 py-1.5 text-right font-mono text-sm tabular-nums" aria-label="Saturday calls per day" />
+              <span class="text-xs text-[var(--muted-foreground)] shrink-0">/ day</span>
+            </div>
+            <div class="sm:col-span-6 flex items-center gap-3">
+              <label for="hrs-sat" class="sm:hidden text-xs text-[var(--muted-foreground)] shrink-0">Queue hrs</label>
+              <div class="qh-slider-wrap">
+                <input id="hrs-sat" type="range" min="0" max="24" step="0.5" value="8" class="wfm-slider" aria-label="Saturday queue open hours per day" />
+                <span class="qh-float-tip font-mono tabular-nums">8 hrs</span>
+              </div>
+              <span id="hrs-val-sat" class="font-mono text-xs sm:text-sm tabular-nums text-[var(--foreground)] font-medium w-14 text-right shrink-0">8 hrs</span>
+            </div>
+          </div>
+
+          <!-- Sunday -->
+          <div class="day-input-row grid grid-cols-1 sm:grid-cols-12 gap-2.5 sm:gap-3 items-center py-2.5 px-2">
+            <label for="calls-sun" class="sm:col-span-3 text-sm text-[var(--foreground)] flex items-center gap-1.5 font-medium">
+              Sunday
+              <span class="text-xs font-mono text-[var(--muted-foreground)] font-normal">×1</span>
+            </label>
+            <div class="sm:col-span-3 flex items-center gap-1.5">
+              <input id="calls-sun" type="number" min="0" max="500000" step="10" value="0" class="subtle-input w-full sm:w-28 px-2.5 py-1.5 text-right font-mono text-sm tabular-nums" aria-label="Sunday calls per day" />
+              <span class="text-xs text-[var(--muted-foreground)] shrink-0">/ day</span>
+            </div>
+            <div class="sm:col-span-6 flex items-center gap-3">
+              <label for="hrs-sun" class="sm:hidden text-xs text-[var(--muted-foreground)] shrink-0">Queue hrs</label>
+              <div class="qh-slider-wrap">
+                <input id="hrs-sun" type="range" min="0" max="24" step="0.5" value="8" class="wfm-slider" aria-label="Sunday queue open hours per day" />
+                <span class="qh-float-tip font-mono tabular-nums">8 hrs</span>
+              </div>
+              <span id="hrs-val-sun" class="font-mono text-xs sm:text-sm tabular-nums text-[var(--foreground)] font-medium w-14 text-right shrink-0">8 hrs</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Operating & Efficiency Parameters -->
+      <div class="pt-5 border-t border-[var(--border)] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-5">
+        <!-- Agent Working Hours per Day -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="agent-hours-input" class="text-sm font-medium text-[var(--foreground)]">
+              Agent working hrs <span class="font-mono text-xs text-[var(--muted-foreground)]">(H<sub>a</sub>)</span>
+            </label>
+            <div class="flex items-center gap-1.5">
+              <input id="agent-hours-input" type="number" min="1" max="24" step="0.5" value="8" class="subtle-input w-20 px-2.5 py-1 text-right font-mono text-sm tabular-nums" />
+              <span class="text-xs text-[var(--muted-foreground)] w-6">hrs</span>
+            </div>
+          </div>
+          <input id="agent-hours-slider" type="range" min="1" max="12" step="0.5" value="8" class="wfm-slider" aria-label="Agent working hours per shift slider" />
+          <div class="flex justify-between items-center text-xs text-[var(--muted-foreground)]">
+            <span class="font-mono tabular-nums">1 hr</span>
+            <span id="agent-shift-ratio-label" class="font-mono tabular-nums text-[var(--foreground)]">= 1.0 shift / day</span>
+            <span class="font-mono tabular-nums">12 hrs</span>
+          </div>
+        </div>
+
+        <!-- Average Handle Time (AHT) -->
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label for="aht-input" class="text-sm font-medium text-[var(--foreground)]">
+              AHT <span class="font-mono text-xs text-[var(--muted-foreground)]">(handle)</span>
+            </label>
+            <div class="flex items-center gap-1.5">
+              <input id="aht-input" type="number" min="0" max="7200" step="1" value="285" class="subtle-input w-20 px-2.5 py-1 text-right font-mono text-sm tabular-nums" />
+              <div class="seg-track inline-flex rounded-lg p-0.5 text-xs font-medium" role="group" aria-label="AHT unit">
+                <button id="unit-sec" type="button" aria-pressed="true" class="seg-btn px-2 py-0.5 rounded-md cursor-pointer">sec</button>
+                <button id="unit-min" type="button" aria-pressed="false" class="seg-btn px-2 py-0.5 rounded-md cursor-pointer">min</button>
+              </div>
+            </div>
+          </div>
+          <input id="aht-slider" type="range" min="30" max="1200" step="5" value="285" class="wfm-slider" aria-label="Average handle time slider" />
+          <div class="flex justify-between items-center text-xs text-[var(--muted-foreground)]">
+            <span class="font-mono tabular-nums" id="aht-min-label">30s</span>
+            <span class="font-mono tabular-nums text-[var(--foreground)]" id="aht-equiv-label">= 4.8 min</span>
+            <span class="font-mono tabular-nums" id="aht-max-label">1,200s</span>
+          </div>
+        </div>
+
+        <!-- Shrinkage -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="shrinkage-input" class="text-sm font-medium text-[var(--foreground)]">
+              Shrinkage <span class="font-mono text-xs text-[var(--muted-foreground)]">(S)</span>
+            </label>
+            <div class="flex items-center gap-1.5">
+              <input id="shrinkage-input" type="number" min="0" max="95" step="0.5" value="14.5" class="subtle-input w-20 px-2.5 py-1 text-right font-mono text-sm tabular-nums" />
+              <span class="text-xs text-[var(--muted-foreground)] w-4">%</span>
+            </div>
+          </div>
+          <input id="shrinkage-slider" type="range" min="0" max="70" step="0.5" value="14.5" class="wfm-slider" aria-label="Shrinkage slider" />
+          <div class="flex justify-between text-xs text-[var(--muted-foreground)]">
+            <span class="font-mono tabular-nums">0%</span>
+            <span>Breaks, training, PTO</span>
+            <span class="font-mono tabular-nums">70%+</span>
+          </div>
+          <p id="shrinkage-hint" class="hidden warn-banner rounded-lg px-3 py-2 text-xs leading-snug"></p>
+        </div>
+
+        <!-- Target Service Level (SL) -->
+        <div class="sm:col-span-2 lg:col-span-3 pt-4 border-t border-[var(--border)] space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label for="sl-target-input" class="text-sm font-medium text-[var(--foreground)]">
+              Target service level <span class="font-mono text-xs text-[var(--muted-foreground)]">(SL)</span>
+            </label>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <input id="sl-target-input" type="number" min="10" max="99.9" step="0.5" value="90" class="subtle-input w-20 px-2.5 py-1 text-right font-mono text-sm tabular-nums" />
+              <span class="text-xs text-[var(--muted-foreground)]">% in</span>
+              <input id="sl-seconds-input" type="number" min="1" max="300" step="5" value="30" class="subtle-input w-20 px-2.5 py-1 text-right font-mono text-sm tabular-nums" aria-label="Service level answer time in seconds" />
+              <span class="text-xs text-[var(--muted-foreground)]">sec</span>
+            </div>
+          </div>
+          <input id="sl-target-slider" type="range" min="50" max="99" step="0.5" value="90" class="wfm-slider" aria-label="Target service level percentage slider" />
+          <div class="flex justify-between text-xs text-[var(--muted-foreground)]">
+            <span class="font-mono tabular-nums">50%</span>
+            <span>Primary Erlang-C staffing target (occupancy is calculated as an output)</span>
+            <span class="font-mono tabular-nums">99%</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Required Headcount & Seats Summary -->
+    <section class="surface-card p-5 sm:p-6 space-y-5" aria-label="Required headcount and seats summary">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+        <!-- Required Headcount -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
+              Required Headcount
+            </span>
+            <div class="seg-track inline-flex rounded-md p-0.5 text-xs font-medium" role="group" aria-label="Agent workdays per week">
+              <button id="wd-5" type="button" aria-pressed="true" class="seg-btn px-1.5 py-0.5 rounded cursor-pointer">5d/wk</button>
+              <button id="wd-6" type="button" aria-pressed="false" class="seg-btn px-1.5 py-0.5 rounded cursor-pointer">6d/wk</button>
+            </div>
+          </div>
+          <div class="flex items-baseline gap-2" aria-live="polite">
+            <span id="out-headcount" class="text-5xl font-semibold tracking-tight tabular-nums text-[var(--foreground)]">39</span>
+            <span id="out-headcount-unit" class="text-base font-medium text-[var(--muted-foreground)]">agents</span>
+          </div>
+          <p id="out-headcount-note" class="text-xs text-[var(--muted-foreground)] tabular-nums leading-snug">
+            Total roster FTE for 7-day coverage (<strong class="font-mono text-[var(--foreground)]">34</strong> on peak day).
+          </p>
+        </div>
+
+        <!-- Required Seats -->
+        <div class="space-y-1.5 sm:border-l sm:border-[var(--border)] sm:pl-6 pt-5 sm:pt-0 border-t sm:border-t-0 border-[var(--border)]">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
+              Required Seats
+            </span>
+            <span id="out-peak-tag" class="peak-badge px-2 py-0.5 rounded-full text-xs font-medium">Peak: Mon–Thu</span>
+          </div>
+          <div class="flex items-baseline gap-2" aria-live="polite">
+            <span id="out-seats" class="text-5xl font-semibold tracking-tight tabular-nums text-[var(--foreground)]">24</span>
+            <span id="out-seats-unit" class="text-base font-medium text-[var(--muted-foreground)]">seats</span>
+          </div>
+          <p id="out-seats-note" class="text-xs text-[var(--muted-foreground)] tabular-nums leading-snug">
+            Concurrent logged-in desks (<strong class="font-mono text-[var(--foreground)]">34</strong> if assigned to all scheduled).
+          </p>
+        </div>
+      </div>
+
+      <!-- Peak-day summary strip -->
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-4 pt-4 border-t border-[var(--border)]">
+        <div class="space-y-0.5">
+          <div class="text-xs text-[var(--muted-foreground)]">Peak Calls / hr</div>
+          <div id="out-peak-calls-hr" class="text-lg font-semibold font-mono tabular-nums text-[var(--foreground)]">425</div>
+          <div id="out-peak-calls-sub" class="text-xs text-[var(--muted-foreground)]">Mon–Thu avg</div>
+        </div>
+        <div class="space-y-0.5">
+          <div class="text-xs text-[var(--muted-foreground)]">Peak Workload</div>
+          <div id="out-erlangs" class="text-lg font-semibold font-mono tabular-nums text-[var(--foreground)]">33.65</div>
+          <div class="text-xs text-[var(--muted-foreground)]">Erlangs (busy hrs)</div>
+        </div>
+        <div class="space-y-0.5">
+          <div class="text-xs text-[var(--muted-foreground)]">Peak Day Sched.</div>
+          <div id="out-peak-sched" class="text-lg font-semibold font-mono tabular-nums text-[var(--foreground)]">50</div>
+          <div id="out-peak-sched-sub" class="text-xs text-[var(--muted-foreground)]">49.19 FTE exact</div>
+        </div>
+        <div class="space-y-0.5">
+          <div class="text-xs text-[var(--muted-foreground)]">Implied Occupancy</div>
+          <div id="out-actual-occ" class="text-lg font-semibold font-mono tabular-nums" style="color: var(--chart-1);">82.1%</div>
+          <div id="out-idle-mins" class="text-xs text-[var(--muted-foreground)]">10.8 min ready/hr</div>
+        </div>
+        <div class="space-y-0.5 col-span-2 sm:col-span-1">
+          <div class="text-xs text-[var(--muted-foreground)]">Achieved SL (Peak)</div>
+          <div id="out-peak-sl" class="text-lg font-semibold font-mono tabular-nums" style="color: var(--chart-2);">92.8%</div>
+          <div id="out-peak-sl-sub" class="text-xs text-[var(--muted-foreground)]">in 30s (goal 90%)</div>
+        </div>
+      </div>
+
+      <!-- Peak-day composition bar -->
+      <div class="space-y-2.5 pt-4 border-t border-[var(--border)]">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-medium text-[var(--foreground)]">Peak day scheduled hour composition</span>
+          <span id="out-bar-total" class="font-mono tabular-nums text-[var(--muted-foreground)]">34.00 agent-hrs/hr</span>
+        </div>
+        <div class="h-3.5 w-full rounded-full overflow-hidden flex gap-0.5 bg-[var(--border)]" role="img" aria-label="Peak day breakdown of handle time, idle buffer, and shrinkage">
+          <div id="seg-busy" data-seg="busy" class="bar-seg h-full cursor-pointer" style="background-color: var(--chart-1); width: 58.8%;"></div>
+          <div id="seg-idle" data-seg="idle" class="bar-seg h-full cursor-pointer" style="background-color: var(--chart-2); width: 11.2%;"></div>
+          <div id="seg-shrink" data-seg="shrink" class="bar-seg h-full cursor-pointer" style="background-color: var(--chart-3); width: 30%;"></div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+          <div data-seg="busy" class="flex items-center justify-between sm:justify-start gap-2 cursor-pointer">
+            <span class="inline-flex items-center gap-1.5 text-[var(--muted-foreground)]">
+              <span class="w-2.5 h-2.5 rounded-sm shrink-0" style="background-color: var(--chart-1);"></span>
+              Handle time
+            </span>
+            <span id="leg-busy" class="font-mono tabular-nums text-[var(--foreground)] font-medium">20.00h (58.8%)</span>
+          </div>
+          <div data-seg="idle" class="flex items-center justify-between sm:justify-start gap-2 cursor-pointer">
+            <span class="inline-flex items-center gap-1.5 text-[var(--muted-foreground)]">
+              <span class="w-2.5 h-2.5 rounded-sm shrink-0" style="background-color: var(--chart-2);"></span>
+              Ready / idle
+            </span>
+            <span id="leg-idle" class="font-mono tabular-nums text-[var(--foreground)] font-medium">3.80h (11.2%)</span>
+          </div>
+          <div data-seg="shrink" class="flex items-center justify-between sm:justify-start gap-2 cursor-pointer">
+            <span class="inline-flex items-center gap-1.5 text-[var(--muted-foreground)]">
+              <span class="w-2.5 h-2.5 rounded-sm shrink-0" style="background-color: var(--chart-3);"></span>
+              Shrinkage
+            </span>
+            <span id="leg-shrink" class="font-mono tabular-nums text-[var(--foreground)] font-medium">10.20h (30.0%)</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Breakdown by Day Group -->
+    <section class="surface-card p-5 sm:p-6 space-y-3" aria-label="Breakdown by day group">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm font-semibold text-[var(--foreground)]">Breakdown by Day Group</h2>
+        <span id="table-agent-days" class="text-xs font-mono tabular-nums text-[var(--muted-foreground)]">193.3 scheduled agent-days / wk</span>
+      </div>
+      <div class="overflow-x-auto -mx-1 px-1">
+        <table class="w-full text-xs sm:text-sm border-collapse min-w-[540px]">
+          <thead id="day-table-head"></thead>
+          <tbody id="day-table-body" class="divide-y divide-[var(--border)] tabular-nums font-mono"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Section 4: Weekly Chart -->
+    <section class="surface-card p-5 sm:p-6 space-y-4" aria-label="Weekly seats vs headcount chart">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-semibold text-[var(--foreground)]">Weekly — Seats vs. Headcount by Day</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">Concurrent logged-in seats compared to daily scheduled headcount</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-4 text-xs text-[var(--muted-foreground)]">
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-sm" style="background-color: var(--chart-1);"></span>
+            Scheduled Headcount
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-sm" style="background-color: var(--chart-2);"></span>
+            Required Seats (Logged-in)
+          </span>
+        </div>
+      </div>
+      <div id="weekly-chart-wrap" class="relative w-full select-none">
+        <svg id="weekly-chart-svg" viewBox="0 0 800 225" class="w-full h-auto block" role="img" aria-label="Weekly seats versus headcount bar chart"></svg>
+        <div id="weekly-chart-tooltip" class="tooltip-box hidden absolute rounded-lg px-2.5 py-1.5 text-xs z-10 whitespace-nowrap"></div>
+      </div>
+    </section>
+
+    <!-- Section 5: Shrinkage Chart -->
+    <section class="surface-card p-5 sm:p-6 space-y-4" aria-label="Shrinkage sensitivity chart">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 id="shrinkage-chart-title" class="text-sm font-semibold text-[var(--foreground)]">Shrinkage — Sensitivity vs. Shrinkage</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">Scheduled headcount grows sharply with shrinkage; concurrent seats stay flat</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-4 text-xs text-[var(--muted-foreground)]">
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-sm" style="background-color: var(--chart-1);"></span>
+            Scheduled Headcount
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-sm" style="background-color: var(--chart-2);"></span>
+            Required Seats (Logged-in)
+          </span>
+        </div>
+      </div>
+      <div id="shrinkage-chart-wrap" class="relative w-full select-none">
+        <svg id="shrinkage-chart-svg" viewBox="0 0 800 225" class="w-full h-auto block" role="img" aria-label="Shrinkage sensitivity chart"></svg>
+        <div id="shrinkage-chart-tooltip" class="tooltip-box hidden absolute rounded-lg px-2.5 py-1.5 text-xs z-10 whitespace-nowrap"></div>
+      </div>
+    </section>
+
+    <!-- Section 6: Service Level & Occupancy Sensitivity -->
+    <section class="surface-card p-5 sm:p-6 space-y-5" aria-label="Service level and occupancy sensitivity">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div>
+          <h2 id="sl-chart-title" class="text-sm font-semibold text-[var(--foreground)]">Service Level &amp; Occupancy — Sensitivity (Mon–Thu)</h2>
+          <p id="sl-chart-subtitle" class="text-xs text-[var(--muted-foreground)]">Erlang-C % answered within 30s and implied occupancy across logged-in seat counts</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums">
+          <span id="sl-target-badge" class="sl-goal-badge px-2.5 py-1 rounded-full font-sans font-medium">Goal: 90% in 30s</span>
+          <span id="sl-req-badge" class="sl-ok-badge px-2.5 py-1 rounded-full font-sans font-medium">Required: 41 seats · 48 HC · 82.1% occ</span>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-4 text-xs text-[var(--muted-foreground)]">
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-sm" style="background-color: var(--chart-2);"></span>
+          Service Level (Erlang-C)
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-sm" style="background-color: var(--chart-1);"></span>
+          Occupancy (%)
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-sm" style="background-color: var(--chart-3);"></span>
+          Target SL Goal
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="w-3 border-t border-dashed border-[var(--foreground)] opacity-60"></span>
+          Required Seats
+        </span>
+      </div>
+
+      <div id="sl-chart-wrap" class="relative w-full select-none">
+        <svg id="sl-chart-svg" viewBox="0 0 800 225" class="w-full h-auto block" role="img" aria-label="Service level and occupancy versus seats chart"></svg>
+        <div id="sl-chart-tooltip" class="tooltip-box hidden absolute rounded-lg px-2.5 py-1.5 text-xs z-10 whitespace-nowrap"></div>
+      </div>
+
+      <div class="pt-4 border-t border-[var(--border)] space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span class="font-medium text-[var(--foreground)]">Seat impact table (peak day, Erlang-C)</span>
+          <span class="text-[var(--muted-foreground)]">Assumes even arrivals across working hours</span>
+        </div>
+        <div class="overflow-x-auto -mx-1 px-1">
+          <table class="w-full text-xs sm:text-sm border-collapse min-w-[480px]">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-left text-xs text-[var(--muted-foreground)]">
+                <th class="py-2 pr-3 font-medium">Seats (logged-in)</th>
+                <th class="py-2 px-2 font-medium text-right">Peak HC</th>
+                <th class="py-2 px-2 font-medium text-right">Occupancy</th>
+                <th id="sl-table-col-header" class="py-2 px-2 font-medium text-right">SL (30s)</th>
+                <th class="py-2 px-2 font-medium text-right">ASA</th>
+                <th class="py-2 pl-2 font-medium text-right">vs. Goal</th>
+              </tr>
+            </thead>
+            <tbody id="sl-impact-body" class="divide-y divide-[var(--border)] tabular-nums font-mono"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const DAY_GROUPS = [
+      { key: 'monThu', label: 'Monday to Thursday', shortLabel: 'Mon–Thu', days: 4 },
+      { key: 'fri', label: 'Friday', shortLabel: 'Friday', days: 1 },
+      { key: 'sat', label: 'Saturday', shortLabel: 'Saturday', days: 1 },
+      { key: 'sun', label: 'Sunday', shortLabel: 'Sunday', days: 1 },
+    ];
+
+    const DEFAULTS = {
+      calls: { monThu: 3400, fri: 3000, sat: 2200, sun: 0 },
+      queueHours: { monThu: 8, fri: 8, sat: 8, sun: 8 },
+      agentHours: 8,
+      ahtSec: 285,
+      ahtUnit: 'sec',
+      shrinkagePct: 14.5,
+      slTargetPct: 90,
+      slSeconds: 30,
+      workdaysPerAgent: 5,
+    };
+
+    const state = {
+      ...DEFAULTS,
+      calls: { ...DEFAULTS.calls },
+      queueHours: { ...DEFAULTS.queueHours },
+    };
+
+    const els = {
+      callsMonThu: document.getElementById('calls-mon-thu'),
+      callsFri: document.getElementById('calls-fri'),
+      callsSat: document.getElementById('calls-sat'),
+      callsSun: document.getElementById('calls-sun'),
+      weeklyCallsTotal: document.getElementById('weekly-calls-total'),
+
+      queueHoursEls: {
+        monThu: document.getElementById('hrs-mon-thu'),
+        fri: document.getElementById('hrs-fri'),
+        sat: document.getElementById('hrs-sat'),
+        sun: document.getElementById('hrs-sun'),
+      },
+      agentHoursInput: document.getElementById('agent-hours-input'),
+      agentHoursSlider: document.getElementById('agent-hours-slider'),
+      agentShiftRatioLabel: document.getElementById('agent-shift-ratio-label'),
+
+      ahtInput: document.getElementById('aht-input'),
+      ahtSlider: document.getElementById('aht-slider'),
+      unitSec: document.getElementById('unit-sec'),
+      unitMin: document.getElementById('unit-min'),
+      ahtMinLabel: document.getElementById('aht-min-label'),
+      ahtMaxLabel: document.getElementById('aht-max-label'),
+      ahtEquivLabel: document.getElementById('aht-equiv-label'),
+
+      shrinkInput: document.getElementById('shrinkage-input'),
+      shrinkSlider: document.getElementById('shrinkage-slider'),
+      shrinkHint: document.getElementById('shrinkage-hint'),
+
+      slTargetInput: document.getElementById('sl-target-input'),
+      slTargetSlider: document.getElementById('sl-target-slider'),
+      slSecondsInput: document.getElementById('sl-seconds-input'),
+
+      wd5: document.getElementById('wd-5'),
+      wd6: document.getElementById('wd-6'),
+
+      outHeadcount: document.getElementById('out-headcount'),
+      outHeadcountUnit: document.getElementById('out-headcount-unit'),
+      outHeadcountNote: document.getElementById('out-headcount-note'),
+      outSeats: document.getElementById('out-seats'),
+      outSeatsUnit: document.getElementById('out-seats-unit'),
+      outSeatsNote: document.getElementById('out-seats-note'),
+      outPeakTag: document.getElementById('out-peak-tag'),
+
+      outPeakCallsHr: document.getElementById('out-peak-calls-hr'),
+      outPeakCallsSub: document.getElementById('out-peak-calls-sub'),
+      outErlangs: document.getElementById('out-erlangs'),
+      outPeakSched: document.getElementById('out-peak-sched'),
+      outPeakSchedSub: document.getElementById('out-peak-sched-sub'),
+      outActualOcc: document.getElementById('out-actual-occ'),
+      outIdleMins: document.getElementById('out-idle-mins'),
+      outPeakSL: document.getElementById('out-peak-sl'),
+      outPeakSLSub: document.getElementById('out-peak-sl-sub'),
+      outBarTotal: document.getElementById('out-bar-total'),
+
+      segBusy: document.getElementById('seg-busy'),
+      segIdle: document.getElementById('seg-idle'),
+      segShrink: document.getElementById('seg-shrink'),
+      legBusy: document.getElementById('leg-busy'),
+      legIdle: document.getElementById('leg-idle'),
+      legShrink: document.getElementById('leg-shrink'),
+
+      dayTableHead: document.getElementById('day-table-head'),
+      tableAgentDays: document.getElementById('table-agent-days'),
+      dayTableBody: document.getElementById('day-table-body'),
+
+      weeklyChartWrap: document.getElementById('weekly-chart-wrap'),
+      weeklyChartSvg: document.getElementById('weekly-chart-svg'),
+      weeklyChartTooltip: document.getElementById('weekly-chart-tooltip'),
+
+      shrinkageChartTitle: document.getElementById('shrinkage-chart-title'),
+      shrinkageChartWrap: document.getElementById('shrinkage-chart-wrap'),
+      shrinkageChartSvg: document.getElementById('shrinkage-chart-svg'),
+      shrinkageChartTooltip: document.getElementById('shrinkage-chart-tooltip'),
+
+      slChartTitle: document.getElementById('sl-chart-title'),
+      slChartSubtitle: document.getElementById('sl-chart-subtitle'),
+      slTargetBadge: document.getElementById('sl-target-badge'),
+      slReqBadge: document.getElementById('sl-req-badge'),
+      slChartWrap: document.getElementById('sl-chart-wrap'),
+      slChartSvg: document.getElementById('sl-chart-svg'),
+      slChartTooltip: document.getElementById('sl-chart-tooltip'),
+      slTableColHeader: document.getElementById('sl-table-col-header'),
+      slImpactBody: document.getElementById('sl-impact-body'),
+
+      resetBtn: document.getElementById('reset-btn'),
+      copyBtn: document.getElementById('copy-summary-btn'),
+      copyLabel: document.getElementById('copy-btn-label'),
+    };
+
+    function safeCeil(val) {
+      return val <= 0 ? 0 : Math.ceil(val - 1e-9);
+    }
+
+    // Iterative Erlang-B avoids factorial overflow for large N
+    function erlangC(N, A) {
+      if (A <= 0) return 0;
+      if (N <= A) return 1;
+      let B = 1;
+      for (let k = 1; k <= N; k++) {
+        B = (A * B) / (k + A * B);
+      }
+      return B / (1 - (A / N) * (1 - B));
+    }
+
+    function serviceLevel(N, A, ahtSec, targetSec) {
+      if (A <= 0 || ahtSec <= 0) return 1;
+      if (N <= A) return 0;
+      const Pw = erlangC(N, A);
+      return Math.max(0, Math.min(1, 1 - Pw * Math.exp(-((N - A) * targetSec) / ahtSec)));
+    }
+
+    function calcASA(N, A, ahtSec) {
+      if (A <= 0 || ahtSec <= 0) return 0;
+      if (N <= A) return Infinity;
+      return (erlangC(N, A) * ahtSec) / (N - A);
+    }
+
+    function minSeatsForSL(A, ahtSec, targetSL, targetSec) {
+      if (A <= 0) return 0;
+      const goal = Math.min(0.9999, Math.max(0.01, targetSL));
+      let N = Math.max(1, Math.floor(A) + 1);
+      const limit = Math.ceil(A) + 600;
+      while (N <= limit) {
+        if (serviceLevel(N, A, ahtSec, targetSec) >= goal) return N;
+        N++;
+      }
+      return limit;
+    }
+
+    function computeModel(calls, queueHours, agentHours, ahtSec, shrinkagePct, workdaysPerAgent, slTargetPct = state.slTargetPct, slSeconds = state.slSeconds) {
+      const Ha = Math.min(24, Math.max(0.5, Number(agentHours) || 8));
+      const aht = Math.max(0, Number(ahtSec) || 0);
+      const S = Math.min(0.95, Math.max(0, (Number(shrinkagePct) || 0) / 100));
+      const W = Math.min(7, Math.max(1, Number(workdaysPerAgent) || 5));
+      const slTarget = Math.min(0.999, Math.max(0.1, (Number(slTargetPct) || 90) / 100));
+      const slSec = Math.min(300, Math.max(1, Number(slSeconds) || 30));
+
+      let weeklyCalls = 0;
+      let weeklyExactAgentDays = 0;
+      let activeDays = 0;
+      let peak = null;
+      let peakHeadcountRow = null;
+
+      const rows = DAY_GROUPS.map((g) => {
+        const Hq = Math.min(24, Math.max(0, Number(queueHours[g.key]) || 0));
+        const shiftFactor = Hq / Ha;
+
+        const vDay = Math.max(0, Number(calls[g.key]) || 0);
+        const vHr = Hq > 0 ? vDay / Hq : 0;
+        const erlangs = (vHr * aht) / 3600;
+        const seats = Hq > 0 && erlangs > 0 ? minSeatsForSL(erlangs, aht, slTarget, slSec) : 0;
+        const occAtSeats = seats > 0 ? erlangs / seats : 0;
+        const schedHrExact = seats / (1 - S);
+        const schedExact = schedHrExact * shiftFactor; // daily agent shifts
+        const headcount = safeCeil(schedExact);
+
+        const slAtSeats = Hq > 0 && erlangs > 0 ? serviceLevel(seats, erlangs, aht, slSec) : 1;
+        const asaAtSeats = Hq > 0 && erlangs > 0 ? calcASA(seats, erlangs, aht) : 0;
+
+        weeklyCalls += vDay * g.days;
+        weeklyExactAgentDays += schedExact * g.days;
+        if (vDay > 0 && Hq > 0 && erlangs > 0) activeDays += g.days;
+
+        const row = {
+          ...g,
+          Hq,
+          shiftFactor,
+          vDay, vHr, erlangs, seats, occAtSeats, schedHrExact, schedExact, headcount,
+          slAtSeats, asaAtSeats,
+        };
+        if (!peak || row.erlangs > peak.erlangs) peak = row;
+        if (!peakHeadcountRow || row.headcount > peakHeadcountRow.headcount) peakHeadcountRow = row;
+        return row;
+      });
+
+      const peakSeats = peak.seats;
+      const peakDayHeadcount = peakHeadcountRow.headcount;
+      const weeklyRosterExact = weeklyExactAgentDays / W;
+      const weeklyRosterCeil = safeCeil(weeklyRosterExact);
+      const totalHeadcount = Math.max(peakDayHeadcount, weeklyRosterCeil);
+
+      // Peak-Erlang-day per-open-hour composition at rounded daily shifts
+      const peakConcurrentSched = peak.shiftFactor > 0 ? peak.headcount / peak.shiftFactor : 0;
+      const peakConcurrentSchedCeil = safeCeil(peak.schedHrExact);
+      const productiveAtCeil = peakConcurrentSched * (1 - S);
+      const idleAtCeil = Math.max(0, productiveAtCeil - peak.erlangs);
+      const shrinkageAtCeil = Math.max(0, peakConcurrentSched - productiveAtCeil);
+
+      return {
+        Ha, aht, S, W, slTarget, slSec,
+        rows,
+        peak,
+        peakHeadcountRow,
+        activeDays,
+        weeklyCalls,
+        weeklyExactAgentDays,
+        peakSeats,
+        peakDayHeadcount,
+        peakConcurrentSched,
+        peakConcurrentSchedCeil,
+        weeklyRosterExact,
+        weeklyRosterCeil,
+        totalHeadcount,
+        idleAtCeil,
+        shrinkageAtCeil,
+      };
+    }
+
+    function getCurrentModel() {
+      return computeModel(
+        state.calls,
+        state.queueHours,
+        state.agentHours,
+        state.ahtSec,
+        state.shrinkagePct,
+        state.workdaysPerAgent,
+        state.slTargetPct,
+        state.slSeconds
+      );
+    }
+
+    function fmtNum(n, digits = 2) {
+      return n.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    }
+
+    function fmtInt(n) {
+      return Math.round(n).toLocaleString();
+    }
+
+    function niceCeil(val) {
+      if (val <= 5) return 5;
+      const mag = Math.pow(10, Math.floor(Math.log10(val)));
+      const norm = val / mag;
+      if (norm <= 1.5) return 1.5 * mag;
+      if (norm <= 2) return 2 * mag;
+      if (norm <= 3) return 3 * mag;
+      if (norm <= 5) return 5 * mag;
+      if (norm <= 8) return 8 * mag;
+      return 10 * mag;
+    }
+
+    function syncInputsFromState() {
+      els.callsMonThu.value = state.calls.monThu;
+      els.callsFri.value = state.calls.fri;
+      els.callsSat.value = state.calls.sat;
+      els.callsSun.value = state.calls.sun;
+
+      DAY_GROUPS.forEach((g) => {
+        els.queueHoursEls[g.key].value = state.queueHours[g.key];
+      });
+      els.agentHoursInput.value = state.agentHours;
+      els.agentHoursSlider.value = Math.min(12, Math.max(1, state.agentHours));
+
+      if (state.ahtUnit === 'sec') {
+        els.ahtInput.step = '1';
+        els.ahtInput.max = '7200';
+        els.ahtInput.value = Math.round(state.ahtSec);
+        els.ahtSlider.min = '30';
+        els.ahtSlider.max = '1200';
+        els.ahtSlider.step = '5';
+        els.ahtSlider.value = Math.min(1200, Math.max(30, state.ahtSec));
+        els.ahtMinLabel.textContent = '30s';
+        els.ahtMaxLabel.textContent = '1,200s';
+      } else {
+        els.ahtInput.step = '0.1';
+        els.ahtInput.max = '120';
+        els.ahtInput.value = Number((state.ahtSec / 60).toFixed(2));
+        els.ahtSlider.min = '0.5';
+        els.ahtSlider.max = '20';
+        els.ahtSlider.step = '0.1';
+        els.ahtSlider.value = Math.min(20, Math.max(0.5, state.ahtSec / 60));
+        els.ahtMinLabel.textContent = '0.5m';
+        els.ahtMaxLabel.textContent = '20m';
+      }
+
+      els.unitSec.setAttribute('aria-pressed', state.ahtUnit === 'sec' ? 'true' : 'false');
+      els.unitMin.setAttribute('aria-pressed', state.ahtUnit === 'min' ? 'true' : 'false');
+
+      els.shrinkInput.value = state.shrinkagePct;
+      els.shrinkSlider.value = Math.min(70, Math.max(0, state.shrinkagePct));
+
+      els.slTargetInput.value = state.slTargetPct;
+      els.slTargetSlider.value = Math.min(99, Math.max(50, state.slTargetPct));
+      els.slSecondsInput.value = state.slSeconds;
+
+      els.wd5.setAttribute('aria-pressed', state.workdaysPerAgent === 5 ? 'true' : 'false');
+      els.wd6.setAttribute('aria-pressed', state.workdaysPerAgent === 6 ? 'true' : 'false');
+    }
+
+    const chartContexts = {
+      weekly: null,
+      shrinkage: null,
+      sl: null,
+    };
+
+    function getChartEls(mode) {
+      if (mode === 'weekly') {
+        return { wrap: els.weeklyChartWrap, svg: els.weeklyChartSvg, tip: els.weeklyChartTooltip };
+      }
+      if (mode === 'sl') {
+        return { wrap: els.slChartWrap, svg: els.slChartSvg, tip: els.slChartTooltip };
+      }
+      return { wrap: els.shrinkageChartWrap, svg: els.shrinkageChartSvg, tip: els.shrinkageChartTooltip };
+    }
+
+    function renderAllCharts(model) {
+      els.shrinkageChartTitle.textContent = `Shrinkage — Sensitivity vs. Shrinkage (${model.peak.shortLabel})`;
+      renderOneChart('weekly', model);
+      renderOneChart('shrinkage', model);
+      renderOneChart('sl', model);
+    }
+
+    function renderOneChart(mode, model) {
+      const { wrap, svg } = getChartEls(mode);
+      const containerWidth = Math.round(wrap.getBoundingClientRect().width || 720);
+      const W = Math.max(280, Math.min(1080, containerWidth));
+      const H = W < 420 ? 205 : 225;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+
+      const pad = { top: 24, right: 20, bottom: 34, left: W < 420 ? 40 : 48 };
+      const plotW = W - pad.left - pad.right;
+      const plotH = H - pad.top - pad.bottom;
+
+      if (mode === 'weekly') {
+        const maxVal = Math.max(5, ...model.rows.map((r) => r.headcount), ...model.rows.map((r) => r.seats));
+        const yMax = niceCeil(maxVal * 1.15);
+        const sy = (v) => pad.top + plotH - (v / yMax) * plotH;
+
+        let grid = '';
+        for (let i = 0; i <= 4; i++) {
+          const val = (yMax * i) / 4;
+          const y = sy(val).toFixed(1);
+          grid += `
+            <line x1="${pad.left}" y1="${y}" x2="${W - pad.right}" y2="${y}"
+                  stroke="var(--border)" stroke-width="1" stroke-dasharray="${i === 0 ? '' : '3 3'}" />
+            <text x="${pad.left - 8}" y="${Number(y) + 4}" text-anchor="end"
+                  fill="var(--muted-foreground)" font-size="12" font-family="ui-monospace, monospace">${Math.round(val)}</text>
+          `;
+        }
+
+        const slotW = plotW / model.rows.length;
+        const barW = Math.min(44, Math.max(16, slotW * 0.26));
+        const gap = Math.min(10, barW * 0.24);
+
+        let bars = '';
+        model.rows.forEach((r, idx) => {
+          const center = pad.left + slotW * idx + slotW / 2;
+          const x1 = center - barW - gap / 2;
+          const x2 = center + gap / 2;
+          const h1 = Math.max(0, (r.headcount / yMax) * plotH);
+          const h2 = Math.max(0, (r.seats / yMax) * plotH);
+          const y1 = pad.top + plotH - h1;
+          const y2 = pad.top + plotH - h2;
+
+          bars += `
+            <g class="weekly-bar-group" data-idx="${idx}" style="cursor:pointer;">
+              <rect x="${(pad.left + slotW * idx).toFixed(1)}" y="${pad.top}" width="${slotW.toFixed(1)}" height="${plotH}" fill="transparent" />
+              <rect x="${x1.toFixed(1)}" y="${y1.toFixed(1)}" width="${barW.toFixed(1)}" height="${h1.toFixed(1)}" rx="4" fill="var(--chart-1)" />
+              <text x="${(x1 + barW / 2).toFixed(1)}" y="${Math.max(pad.top - 6, y1 - 6).toFixed(1)}" text-anchor="middle"
+                    fill="var(--foreground)" font-size="12" font-weight="600" font-family="ui-monospace, monospace">${r.headcount}</text>
+              <rect x="${x2.toFixed(1)}" y="${y2.toFixed(1)}" width="${barW.toFixed(1)}" height="${h2.toFixed(1)}" rx="4" fill="var(--chart-2)" />
+              <text x="${(x2 + barW / 2).toFixed(1)}" y="${Math.max(pad.top - 6, y2 - 6).toFixed(1)}" text-anchor="middle"
+                    fill="var(--muted-foreground)" font-size="12" font-family="ui-monospace, monospace">${r.seats}</text>
+              <text x="${center.toFixed(1)}" y="${H - 10}" text-anchor="middle"
+                    fill="var(--foreground)" font-size="12" font-weight="${r.key === model.peak.key && r.vDay > 0 ? '600' : '400'}">${r.shortLabel}</text>
+            </g>
+          `;
+        });
+
+        svg.innerHTML = `${grid}${bars}`;
+        chartContexts.weekly = { mode: 'weekly', W, H, pad, plotW, plotH, rows: model.rows };
+        return;
+      }
+
+      if (mode === 'sl') {
+        const A = model.peak.erlangs;
+        const targetPct = model.slTarget * 100;
+        if (model.peak.vDay <= 0 || model.peak.Hq <= 0 || A <= 0) {
+          svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="var(--muted-foreground)" font-size="13">Enter daily call volume, open hours, and AHT above zero to view SL &amp; occupancy curves.</text>`;
+          chartContexts.sl = null;
+          return;
+        }
+
+        const minStable = Math.max(1, Math.floor(A) + 1);
+        const xMin = minStable;
+        const xMax = Math.max(minStable + 8, model.peakSeats + 4);
+        const points = [];
+        for (let n = xMin; n <= xMax; n++) {
+          const slPct = serviceLevel(n, A, model.aht, model.slSec) * 100;
+          const occPct = (A / n) * 100;
+          const hc = safeCeil((n / (1 - model.S)) * model.peak.shiftFactor);
+          const asa = calcASA(n, A, model.aht);
+          points.push({ n, slPct, occPct, hc, asa });
+        }
+
+        const sx = (x) => pad.left + ((x - xMin) / (xMax - xMin || 1)) * plotW;
+        const sy = (y) => pad.top + plotH - (y / 100) * plotH;
+
+        const lineSL = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${sx(p.n).toFixed(1)} ${sy(p.slPct).toFixed(1)}`).join(' ');
+        const lineOcc = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${sx(p.n).toFixed(1)} ${sy(p.occPct).toFixed(1)}`).join(' ');
+        const areaSL = `${lineSL} L ${sx(xMax).toFixed(1)} ${(pad.top + plotH).toFixed(1)} L ${sx(xMin).toFixed(1)} ${(pad.top + plotH).toFixed(1)} Z`;
+
+        let grid = '';
+        [0, 25, 50, 75, 100].forEach((val) => {
+          const y = sy(val).toFixed(1);
+          grid += `
+            <line x1="${pad.left}" y1="${y}" x2="${W - pad.right}" y2="${y}"
+                  stroke="var(--border)" stroke-width="1" stroke-dasharray="${val === 0 ? '' : '3 3'}" />
+            <text x="${pad.left - 8}" y="${Number(y) + 4}" text-anchor="end"
+                  fill="var(--muted-foreground)" font-size="12" font-family="ui-monospace, monospace">${val}%</text>
+          `;
+        });
+
+        const maxXTicks = W < 380 ? 4 : W < 540 ? 6 : 8;
+        const stepTick = Math.max(1, Math.ceil((xMax - xMin) / maxXTicks));
+        let xMarkup = '';
+        for (let n = xMin; n <= xMax; n += stepTick) {
+          const x = sx(n).toFixed(1);
+          xMarkup += `
+            <text x="${x}" y="${H - 10}" text-anchor="middle"
+                  fill="var(--muted-foreground)" font-size="12" font-family="ui-monospace, monospace">${n}</text>
+          `;
+        }
+
+        const yGoal = sy(targetPct);
+        const cxReq = sx(Math.min(xMax, Math.max(xMin, model.peakSeats)));
+        const reqSLPct = model.peak.slAtSeats * 100;
+        const reqOccPct = model.peak.occAtSeats * 100;
+        const cySL = sy(reqSLPct);
+        const cyOcc = sy(reqOccPct);
+        const lblAnchor = cxReq > W - 135 ? 'end' : 'start';
+        const lblDx = cxReq > W - 135 ? -10 : 10;
+
+        // Keep labels clear of the 100% line, curves, and each other
+        const clampY = (y) => Math.max(13, Math.min(pad.top + plotH - 6, y));
+        let lblYSL = cySL - 11;
+        let lblYOcc = cyOcc + 16;
+        if (cySL > cyOcc) {
+          lblYSL = cySL + 16;
+          lblYOcc = cyOcc - 11;
+        }
+        if (Math.abs(lblYSL - lblYOcc) < 16) {
+          if (cySL <= cyOcc) {
+            lblYSL = clampY(Math.min(cySL, cyOcc) - 12);
+            lblYOcc = clampY(Math.max(cySL, cyOcc) + 16);
+          } else {
+            lblYOcc = clampY(Math.min(cySL, cyOcc) - 12);
+            lblYSL = clampY(Math.max(cySL, cyOcc) + 16);
+          }
+        } else {
+          lblYSL = clampY(lblYSL);
+          lblYOcc = clampY(lblYOcc);
+        }
+        const goalLblY = targetPct >= 75 ? yGoal + 15 : Math.max(13, yGoal - 6);
+
+        svg.innerHTML = `
+          <defs>
+            <linearGradient id="slAreaGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="var(--chart-2)" stop-opacity="0.16" />
+              <stop offset="100%" stop-color="var(--chart-2)" stop-opacity="0.01" />
+            </linearGradient>
+          </defs>
+          ${grid}${xMarkup}
+          <line x1="${pad.left}" y1="${yGoal.toFixed(1)}" x2="${W - pad.right}" y2="${yGoal.toFixed(1)}"
+                stroke="var(--chart-3)" stroke-width="1.5" stroke-dasharray="6 4" />
+          <path d="${areaSL}" fill="url(#slAreaGrad)" />
+          <path d="${lineOcc}" fill="none" stroke="var(--chart-1)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" />
+          <path d="${lineSL}" fill="none" stroke="var(--chart-2)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+          <line x1="${cxReq.toFixed(1)}" y1="${pad.top}" x2="${cxReq.toFixed(1)}" y2="${(pad.top + plotH).toFixed(1)}"
+                stroke="var(--foreground)" stroke-opacity="0.32" stroke-width="1.25" stroke-dasharray="4 3" />
+          <text x="${pad.left + 6}" y="${goalLblY.toFixed(1)}"
+                fill="var(--chart-3)" paint-order="stroke" stroke="var(--card)" stroke-width="4" stroke-linejoin="round"
+                font-size="12" font-weight="600" font-family="ui-monospace, monospace">Goal ${fmtNum(targetPct, targetPct % 1 === 0 ? 0 : 1)}%</text>
+          <circle cx="${cxReq.toFixed(1)}" cy="${cyOcc.toFixed(1)}" r="5" fill="var(--chart-1)" stroke="var(--card)" stroke-width="2" />
+          <circle cx="${cxReq.toFixed(1)}" cy="${cySL.toFixed(1)}" r="5.5" fill="var(--chart-2)" stroke="var(--card)" stroke-width="2.5" />
+          <text x="${(cxReq + lblDx).toFixed(1)}" y="${lblYSL.toFixed(1)}" text-anchor="${lblAnchor}"
+                fill="var(--chart-2)" paint-order="stroke" stroke="var(--card)" stroke-width="4" stroke-linejoin="round"
+                font-size="12" font-weight="600" font-family="ui-monospace, monospace">SL ${fmtNum(reqSLPct, 1)}%</text>
+          <text x="${(cxReq + lblDx).toFixed(1)}" y="${lblYOcc.toFixed(1)}" text-anchor="${lblAnchor}"
+                fill="var(--chart-1)" paint-order="stroke" stroke="var(--card)" stroke-width="4" stroke-linejoin="round"
+                font-size="12" font-weight="600" font-family="ui-monospace, monospace">Occ ${fmtNum(reqOccPct, 1)}%</text>
+          <g class="hover-group" style="display:none;">
+            <line class="hover-line" y1="${pad.top}" y2="${(pad.top + plotH).toFixed(1)}" stroke="var(--muted-foreground)" stroke-width="1" stroke-dasharray="2 2" />
+            <circle class="hover-dot-occ" r="4.5" fill="var(--chart-1)" stroke="var(--card)" stroke-width="2" />
+            <circle class="hover-dot-sl" r="4.5" fill="var(--chart-2)" stroke="var(--card)" stroke-width="2" />
+          </g>
+        `;
+
+        chartContexts.sl = { mode: 'sl', W, H, pad, plotW, plotH, points, sx, sy, slSec: model.slSec, targetPct };
+        return;
+      }
+
+      // Shrinkage sensitivity line chart for peak day headcount & seats
+      const steps = 60;
+      const ptsHC = [];
+      const ptsSeats = [];
+      const xMin = 0;
+      const xMax = Math.min(90, Math.max(60, Math.ceil(state.shrinkagePct / 10) * 10 + 5));
+      const curX = state.shrinkagePct;
+      const xFmt = (v) => `${Math.round(v)}%`;
+      for (let i = 0; i <= steps; i++) {
+        const x = xMin + ((xMax - xMin) * i) / steps;
+        const m = computeModel(
+          state.calls,
+          state.queueHours,
+          model.Ha,
+          state.ahtSec,
+          x,
+          state.workdaysPerAgent,
+          state.slTargetPct,
+          state.slSeconds
+        );
+        ptsHC.push({ x, y: m.peak.schedExact, ceil: m.peakDayHeadcount });
+        ptsSeats.push({ x, y: m.peakSeats, ceil: m.peakSeats });
+      }
+
+      const rawMaxY = Math.max(5, ...ptsHC.map((p) => p.y), model.peak.schedExact, model.peakSeats);
+      const yMax = niceCeil(rawMaxY * 1.12);
+      const sx = (x) => pad.left + ((x - xMin) / (xMax - xMin || 1)) * plotW;
+      const sy = (y) => pad.top + plotH - (y / yMax) * plotH;
+
+      const lineHC = ptsHC.map((p, i) => `${i === 0 ? 'M' : 'L'} ${sx(p.x).toFixed(1)} ${sy(p.y).toFixed(1)}`).join(' ');
+      const lineSeats = ptsSeats.map((p, i) => `${i === 0 ? 'M' : 'L'} ${sx(p.x).toFixed(1)} ${sy(p.y).toFixed(1)}`).join(' ');
+      const areaHC = `${lineHC} L ${sx(xMax).toFixed(1)} ${(pad.top + plotH).toFixed(1)} L ${sx(xMin).toFixed(1)} ${(pad.top + plotH).toFixed(1)} Z`;
+
+      let grid = '';
+      for (let i = 0; i <= 4; i++) {
+        const val = (yMax * i) / 4;
+        const y = sy(val).toFixed(1);
+        grid += `
+          <line x1="${pad.left}" y1="${y}" x2="${W - pad.right}" y2="${y}"
+                stroke="var(--border)" stroke-width="1" stroke-dasharray="${i === 0 ? '' : '3 3'}" />
+          <text x="${pad.left - 8}" y="${Number(y) + 4}" text-anchor="end"
+                fill="var(--muted-foreground)" font-size="12" font-family="ui-monospace, monospace">${Math.round(val)}</text>
+        `;
+      }
+
+      const xTicks = W < 360 ? 3 : W < 480 ? 4 : 6;
+      let xMarkup = '';
+      for (let i = 0; i <= xTicks; i++) {
+        const val = xMin + ((xMax - xMin) * i) / xTicks;
+        const x = sx(val).toFixed(1);
+        xMarkup += `
+          <text x="${x}" y="${H - 10}" text-anchor="middle"
+                fill="var(--muted-foreground)" font-size="12" font-family="ui-monospace, monospace">${xFmt(val)}</text>
+        `;
+      }
+
+      const cx = sx(Math.min(xMax, Math.max(xMin, curX)));
+      const cyHC = sy(model.peak.schedExact);
+      const cySeats = sy(model.peakSeats);
+      const anchor = cx > W - 125 ? 'end' : 'start';
+      const dx = cx > W - 125 ? -9 : 9;
+      const gradId = `hcAreaGrad-${mode}`;
+
+      svg.innerHTML = `
+        <defs>
+          <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--chart-1)" stop-opacity="0.18" />
+            <stop offset="100%" stop-color="var(--chart-1)" stop-opacity="0.01" />
+          </linearGradient>
+        </defs>
+        ${grid}${xMarkup}
+        <path d="${areaHC}" fill="url(#${gradId})" />
+        <path d="${lineSeats}" fill="none" stroke="var(--chart-2)" stroke-width="2" stroke-dasharray="5 3" stroke-linecap="round" />
+        <path d="${lineHC}" fill="none" stroke="var(--chart-1)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+        <line x1="${cx.toFixed(1)}" y1="${pad.top}" x2="${cx.toFixed(1)}" y2="${(pad.top + plotH).toFixed(1)}"
+              stroke="var(--foreground)" stroke-opacity="0.32" stroke-width="1.25" stroke-dasharray="4 3" />
+        <circle cx="${cx.toFixed(1)}" cy="${cySeats.toFixed(1)}" r="4.5" fill="var(--chart-2)" stroke="var(--card)" stroke-width="2" />
+        <circle cx="${cx.toFixed(1)}" cy="${cyHC.toFixed(1)}" r="5" fill="var(--chart-1)" stroke="var(--card)" stroke-width="2.5" />
+        <text x="${(cx + dx).toFixed(1)}" y="${Math.max(pad.top + 10, cyHC - 8).toFixed(1)}" text-anchor="${anchor}"
+              fill="var(--foreground)" font-size="12" font-weight="600" font-family="ui-monospace, monospace">${model.peakDayHeadcount} HC</text>
+        <g class="hover-group" style="display:none;">
+          <line class="hover-line" y1="${pad.top}" y2="${(pad.top + plotH).toFixed(1)}" stroke="var(--muted-foreground)" stroke-width="1" stroke-dasharray="2 2" />
+          <circle class="hover-dot-hc" r="4.5" fill="var(--chart-1)" stroke="var(--card)" stroke-width="2" />
+          <circle class="hover-dot-seats" r="4" fill="var(--chart-2)" stroke="var(--card)" stroke-width="2" />
+        </g>
+      `;
+
+      chartContexts[mode] = { mode, W, H, pad, plotW, plotH, xMin, xMax, yMax, sx, sy, xFmt };
+    }
+
+    function handleChartPointer(mode, e) {
+      const ctx = chartContexts[mode];
+      if (!ctx) return;
+      const { svg, tip } = getChartEls(mode);
+      const rect = svg.getBoundingClientRect();
+      const clientX = e.touches && e.touches[0] ? e.touches[0].clientX : e.clientX;
+      if (typeof clientX !== 'number') return;
+      const relX = ((clientX - rect.left) / rect.width) * ctx.W;
+
+      if (mode === 'weekly') {
+        const { pad, plotW, rows, W } = ctx;
+        if (relX < pad.left || relX > pad.left + plotW) {
+          hideTooltip(mode);
+          return;
+        }
+        const idx = Math.min(rows.length - 1, Math.max(0, Math.floor(((relX - pad.left) / plotW) * rows.length)));
+        const r = rows[idx];
+        tip.innerHTML = `
+          <div class="font-medium text-[var(--foreground)] mb-0.5">${r.label}</div>
+          <div class="text-[var(--muted-foreground)] font-mono tabular-nums">${fmtInt(r.vDay)} calls/day (${fmtNum(r.vHr, 1)}/hr)</div>
+          <div class="font-mono tabular-nums text-[var(--foreground)]">Headcount: <strong>${r.headcount}</strong> · Seats: <strong>${r.seats}</strong></div>
+        `;
+        tip.classList.remove('hidden');
+        const slotCenterPct = ((pad.left + (plotW / rows.length) * (idx + 0.5)) / W) * 100;
+        tip.style.left = slotCenterPct > 55 ? 'auto' : `${Math.min(62, slotCenterPct + 2)}%`;
+        tip.style.right = slotCenterPct > 55 ? `${Math.max(2, 100 - slotCenterPct + 2)}%` : 'auto';
+        tip.style.top = '12%';
+        return;
+      }
+
+      if (mode === 'sl') {
+        const { pad, plotW, points, W, H, sx, sy, slSec, targetPct } = ctx;
+        if (!points || points.length === 0) return;
+        const clampedPx = Math.min(pad.left + plotW, Math.max(pad.left, relX));
+        const t = (clampedPx - pad.left) / plotW;
+        const idx = Math.min(points.length - 1, Math.max(0, Math.round(t * (points.length - 1))));
+        const p = points[idx];
+        const px = sx(p.n);
+        const pySL = sy(p.slPct);
+        const pyOcc = sy(p.occPct);
+        const hg = svg.querySelector('.hover-group');
+        const hl = svg.querySelector('.hover-line');
+        const hdSL = svg.querySelector('.hover-dot-sl');
+        const hdOcc = svg.querySelector('.hover-dot-occ');
+        if (hg && hl && hdSL && hdOcc) {
+          hg.style.display = 'block';
+          hl.setAttribute('x1', px.toFixed(1));
+          hl.setAttribute('x2', px.toFixed(1));
+          hdSL.setAttribute('cx', px.toFixed(1));
+          hdSL.setAttribute('cy', pySL.toFixed(1));
+          hdOcc.setAttribute('cx', px.toFixed(1));
+          hdOcc.setAttribute('cy', pyOcc.toFixed(1));
+        }
+        const meets = p.slPct >= targetPct - 1e-6;
+        tip.innerHTML = `
+          <div class="font-medium text-[var(--foreground)] font-mono tabular-nums mb-0.5">${p.n} seats · ${p.hc} peak HC</div>
+          <div class="font-mono tabular-nums" style="color:${meets ? 'var(--chart-2)' : 'var(--warning)'};">SL (${fmtInt(slSec)}s): <strong>${fmtNum(p.slPct, 1)}%</strong></div>
+          <div class="font-mono tabular-nums" style="color:${p.occPct > 90 ? 'var(--warning)' : 'var(--chart-1)'};">Occupancy: <strong>${fmtNum(p.occPct, 1)}%</strong></div>
+          <div class="text-[var(--muted-foreground)] font-mono tabular-nums">ASA: ${Number.isFinite(p.asa) ? fmtNum(p.asa, 1) + 's' : '∞'}</div>
+        `;
+        tip.classList.remove('hidden');
+        const pctLeft = (px / W) * 100;
+        tip.style.left = pctLeft > 60 ? 'auto' : `${Math.min(66, pctLeft + 2)}%`;
+        tip.style.right = pctLeft > 60 ? `${Math.max(2, 100 - pctLeft + 2)}%` : 'auto';
+        const anchorY = Math.min(pySL, pyOcc);
+        tip.style.top = `${Math.max(4, Math.min(58, (anchorY / H) * 100 - 16))}%`;
+        return;
+      }
+
+      // Shrinkage sensitivity chart hover
+      const { pad, plotW, xMin, xMax, sx, sy, W, H } = ctx;
+      const clampedPx = Math.min(pad.left + plotW, Math.max(pad.left, relX));
+      const t = (clampedPx - pad.left) / plotW;
+      const val = Math.round((xMin + t * (xMax - xMin)) * 2) / 2;
+
+      const m = computeModel(
+        state.calls,
+        state.queueHours,
+        state.agentHours,
+        state.ahtSec,
+        val,
+        state.workdaysPerAgent,
+        state.slTargetPct,
+        state.slSeconds
+      );
+
+      const px = sx(val);
+      const pyHC = sy(m.peak.schedExact);
+      const pySeats = sy(m.peakSeats);
+
+      const hg = svg.querySelector('.hover-group');
+      const hl = svg.querySelector('.hover-line');
+      const hdh = svg.querySelector('.hover-dot-hc');
+      const hds = svg.querySelector('.hover-dot-seats');
+      if (hg && hl && hdh && hds) {
+        hg.style.display = 'block';
+        hl.setAttribute('x1', px.toFixed(1));
+        hl.setAttribute('x2', px.toFixed(1));
+        hdh.setAttribute('cx', px.toFixed(1));
+        hdh.setAttribute('cy', pyHC.toFixed(1));
+        hds.setAttribute('cx', px.toFixed(1));
+        hds.setAttribute('cy', pySeats.toFixed(1));
+      }
+
+      tip.innerHTML = `
+        <div class="text-[var(--muted-foreground)]">Shrinkage: ${val}%</div>
+        <div class="font-mono tabular-nums text-[var(--foreground)]">Headcount: <strong>${m.peakDayHeadcount}</strong> (${fmtNum(m.peak.schedExact)})</div>
+        <div class="font-mono tabular-nums text-[var(--muted-foreground)]">Seats: <strong class="text-[var(--foreground)]">${m.peakSeats}</strong> (fixed for SL)</div>
+      `;
+      tip.classList.remove('hidden');
+
+      const pctLeft = (px / W) * 100;
+      tip.style.left = pctLeft > 60 ? 'auto' : `${Math.min(68, pctLeft + 2)}%`;
+      tip.style.right = pctLeft > 60 ? `${Math.max(2, 100 - pctLeft + 2)}%` : 'auto';
+      tip.style.top = `${Math.max(4, (pyHC / H) * 100 - 22)}%`;
+    }
+
+    function hideTooltip(mode) {
+      const { svg, tip } = getChartEls(mode);
+      const hg = svg.querySelector('.hover-group');
+      if (hg) hg.style.display = 'none';
+      tip.classList.add('hidden');
+    }
+
+    function renderSLSectionMetaAndTable(m) {
+      const targetPct = m.slTarget * 100;
+      const targetStr = fmtNum(targetPct, targetPct % 1 === 0 ? 0 : 1);
+      els.slChartTitle.textContent = `Service Level & Occupancy — Sensitivity (${m.peak.shortLabel})`;
+      els.slChartSubtitle.textContent = `Erlang-C % answered within ${fmtInt(m.slSec)}s and implied occupancy across logged-in seat counts`;
+      els.slTargetBadge.textContent = `Goal: ${targetStr}% in ${fmtInt(m.slSec)}s`;
+      els.slTableColHeader.textContent = `SL (${fmtInt(m.slSec)}s)`;
+
+      if (m.peak.vDay <= 0 || m.peak.Hq <= 0 || m.peak.erlangs <= 0) {
+        els.slReqBadge.textContent = 'No call volume';
+        els.slImpactBody.innerHTML = `<tr><td colspan="6" class="py-4 text-center font-sans text-xs text-[var(--muted-foreground)]">Enter call volume, open hours, and AHT above zero to compute SL &amp; occupancy sensitivity.</td></tr>`;
+        return;
+      }
+
+      els.slReqBadge.textContent = `Required: ${m.peakSeats} seats · ${m.peak.headcount} HC · ${fmtNum(m.peak.occAtSeats * 100, 1)}% occ`;
+
+      // Build clean window of integer seat counts centered around the SL-driven required seats
+      const minStable = Math.max(1, Math.floor(m.peak.erlangs) + 1);
+      const startN = Math.max(minStable, m.peakSeats - 4);
+      const endN = Math.max(startN + 7, m.peakSeats + 3);
+      const rows = [];
+      for (let n = startN; n <= endN && rows.length < 10; n++) {
+        const hc = safeCeil((n / (1 - m.S)) * m.peak.shiftFactor);
+        const occ = (m.peak.erlangs / n) * 100;
+        const sl = serviceLevel(n, m.peak.erlangs, m.aht, m.slSec) * 100;
+        const asa = calcASA(n, m.peak.erlangs, m.aht);
+        const meets = sl >= targetPct - 1e-6;
+        const isRequired = n === m.peakSeats;
+        const deltaSL = sl - targetPct;
+        const tag = isRequired
+          ? '<span class="sl-ok-badge ml-1.5 px-1.5 py-0.5 rounded text-xs font-sans font-medium align-middle">Required</span>'
+          : '';
+
+        rows.push(`
+          <tr class="${isRequired ? 'sl-min-row' : ''}">
+            <td class="py-2 pr-3 text-[var(--foreground)] font-semibold">${n}${tag}</td>
+            <td class="py-2 px-2 text-right text-[var(--foreground)]">${hc}</td>
+            <td class="py-2 px-2 text-right font-semibold" style="color:${occ > 90 ? 'var(--warning)' : 'var(--chart-1)'};">${fmtNum(occ, 1)}%</td>
+            <td class="py-2 px-2 text-right font-semibold" style="color:${meets ? 'var(--chart-2)' : 'var(--warning)'};">${fmtNum(sl, 1)}%</td>
+            <td class="py-2 px-2 text-right text-[var(--muted-foreground)]">${Number.isFinite(asa) ? fmtNum(asa, 1) + 's' : '∞'}</td>
+            <td class="py-2 pl-2 text-right text-xs" style="color:${meets ? 'var(--chart-2)' : 'var(--warning)'};">${deltaSL >= 0 ? '+' : ''}${fmtNum(deltaSL, 1)} pp</td>
+          </tr>
+        `);
+      }
+      els.slImpactBody.innerHTML = rows.join('');
+    }
+
+    function update() {
+      const m = getCurrentModel();
+
+      // Helper labels
+      els.weeklyCallsTotal.textContent = `${fmtInt(m.weeklyCalls)} / wk`;
+      els.ahtEquivLabel.textContent = state.ahtUnit === 'sec'
+        ? `= ${fmtNum(state.ahtSec / 60, 1)} min`
+        : `= ${Math.round(state.ahtSec)} sec`;
+
+      const pf = m.peak.shiftFactor;
+      els.agentShiftRatioLabel.textContent = Math.abs(pf - 1) < 0.01
+        ? '= 1.0 shift / day'
+        : `≈ ${fmtNum(pf, 2)} shifts (${m.peak.shortLabel})`;
+
+      // Guardrails
+      if (state.shrinkagePct >= 50) {
+        els.shrinkHint.textContent = `At ${state.shrinkagePct}% shrinkage, less than half of scheduled staff are available on queue at any given hour.`;
+        els.shrinkHint.classList.remove('hidden');
+      } else {
+        els.shrinkHint.classList.add('hidden');
+      }
+
+      // Hero outputs
+      const slTargetDisp = m.slTarget * 100;
+      const slTargetStr = fmtNum(slTargetDisp, slTargetDisp % 1 === 0 ? 0 : 1);
+      els.outHeadcount.textContent = fmtInt(m.totalHeadcount);
+      els.outHeadcountUnit.textContent = m.totalHeadcount === 1 ? 'agent' : 'agents';
+      els.outSeats.textContent = fmtInt(m.peakSeats);
+      els.outSeatsUnit.textContent = m.peakSeats === 1 ? 'seat' : 'seats';
+
+      if (m.totalHeadcount === 0) {
+        els.outPeakTag.textContent = 'No volume';
+        els.outHeadcountNote.textContent = 'Enter daily call volume and AHT above zero to calculate staffing.';
+        els.outSeatsNote.textContent = 'No workstations required at zero call volume.';
+      } else {
+        els.outPeakTag.textContent = `Peak: ${m.peak.shortLabel}`;
+        if (m.totalHeadcount > m.peakDayHeadcount) {
+          els.outHeadcountNote.innerHTML =
+            `Roster FTE for ${m.activeDays}-day ops at ${m.W}d/wk (<strong class="font-mono text-[var(--foreground)]">${m.peakDayHeadcount}</strong> shifts on peak day).`;
+        } else {
+          els.outHeadcountNote.innerHTML =
+            `Driven by peak day ${m.peak.shortLabel} (<strong class="font-mono text-[var(--foreground)]">${fmtNum(m.weeklyRosterExact, 1)}</strong> wkly FTE eq.).`;
+        }
+        els.outSeatsNote.innerHTML =
+          `Min desks for ${slTargetStr}% in ${fmtInt(m.slSec)}s (<strong class="font-mono text-[var(--foreground)]">${m.peakConcurrentSchedCeil}</strong> if assigned per open hr).`;
+      }
+
+      // Summary strip
+      els.outPeakCallsHr.textContent = fmtNum(m.peak.vHr, m.peak.vHr % 1 === 0 ? 0 : 1);
+      els.outPeakCallsSub.textContent = `${m.peak.shortLabel} avg`;
+      els.outErlangs.textContent = fmtNum(m.peak.erlangs);
+      els.outPeakSched.textContent = fmtInt(m.peakDayHeadcount);
+      els.outPeakSchedSub.textContent = `${fmtNum(m.peakHeadcountRow.schedExact)} exact (${m.peakHeadcountRow.shortLabel})`;
+      if (m.peakSeats > 0) {
+        const occPctVal = m.peak.occAtSeats * 100;
+        els.outActualOcc.textContent = `${fmtNum(occPctVal, 1)}%`;
+        els.outActualOcc.style.color = occPctVal > 90 ? 'var(--warning)' : 'var(--chart-1)';
+        els.outIdleMins.textContent = `${fmtNum(60 * (1 - m.peak.occAtSeats), 1)} min ready/hr`;
+      } else {
+        els.outActualOcc.textContent = '—';
+        els.outActualOcc.style.color = 'var(--foreground)';
+        els.outIdleMins.textContent = '0.0 min ready/hr';
+      }
+
+      if (m.peak.vDay > 0 && m.peak.Hq > 0 && m.peak.erlangs > 0) {
+        const slPctVal = m.peak.slAtSeats * 100;
+        const meets = m.peak.slAtSeats >= m.slTarget - 1e-6;
+        els.outPeakSL.textContent = `${fmtNum(slPctVal, 1)}%`;
+        els.outPeakSL.style.color = meets ? 'var(--chart-2)' : 'var(--warning)';
+        els.outPeakSLSub.textContent = `in ${fmtInt(m.slSec)}s (goal ${slTargetStr}%)`;
+      } else {
+        els.outPeakSL.textContent = '—';
+        els.outPeakSL.style.color = 'var(--foreground)';
+        els.outPeakSLSub.textContent = `in ${fmtInt(m.slSec)}s`;
+      }
+
+      // Composition bar (per open hour on peak day)
+      els.outBarTotal.textContent = `${fmtNum(m.peakConcurrentSched)} agent-hrs/hr`;
+      if (m.peakConcurrentSched > 0) {
+        const pBusy = (m.peak.erlangs / m.peakConcurrentSched) * 100;
+        const pIdle = (m.idleAtCeil / m.peakConcurrentSched) * 100;
+        const pShrink = (m.shrinkageAtCeil / m.peakConcurrentSched) * 100;
+        els.segBusy.style.width = `${pBusy.toFixed(2)}%`;
+        els.segIdle.style.width = `${pIdle.toFixed(2)}%`;
+        els.segShrink.style.width = `${pShrink.toFixed(2)}%`;
+        els.legBusy.textContent = `${fmtNum(m.peak.erlangs)}h (${fmtNum(pBusy, 1)}%)`;
+        els.legIdle.textContent = `${fmtNum(m.idleAtCeil)}h (${fmtNum(pIdle, 1)}%)`;
+        els.legShrink.textContent = `${fmtNum(m.shrinkageAtCeil)}h (${fmtNum(pShrink, 1)}%)`;
+      } else {
+        els.segBusy.style.width = '0%';
+        els.segIdle.style.width = '0%';
+        els.segShrink.style.width = '0%';
+        els.legBusy.textContent = '0.00h (0.0%)';
+        els.legIdle.textContent = '0.00h (0.0%)';
+        els.legShrink.textContent = '0.00h (0.0%)';
+      }
+
+      // Day-by-Day Table (transposed: metrics as rows, day groups as columns)
+      els.tableAgentDays.textContent = `${fmtNum(m.weeklyExactAgentDays, 1)} scheduled shifts / wk`;
+      els.dayTableHead.innerHTML = `
+        <tr class="border-b border-[var(--border)] text-left text-xs text-[var(--muted-foreground)]">
+          <th class="py-2.5 pr-3 font-medium">Metric</th>
+          ${m.rows.map((r) => {
+            const isPeak = r.key === m.peak.key && r.vDay > 0 && r.Hq > 0;
+            return `
+              <th class="py-2.5 px-2.5 font-medium text-right whitespace-nowrap ${isPeak ? 'peak-row text-[var(--foreground)] font-semibold rounded-t-lg' : ''}">
+                ${r.shortLabel}${r.days > 1 ? ` <span class="font-mono font-normal text-[var(--muted-foreground)]">×${r.days}</span>` : ''}
+                ${isPeak ? '<span class="peak-badge ml-1 px-1.5 py-0.5 rounded text-xs font-medium align-middle">Peak</span>' : ''}
+              </th>
+            `;
+          }).join('')}
+          <th class="py-2.5 pl-3 font-semibold text-right text-[var(--foreground)] border-l border-[var(--border)] whitespace-nowrap">Weekly / Peak</th>
+        </tr>
+      `;
+
+      const metricRows = [
+        {
+          label: 'Hours',
+          cells: m.rows.map((r) => `<span class="text-[var(--muted-foreground)]">${fmtNum(r.Hq, r.Hq % 1 === 0 ? 0 : 1)} hrs</span>`),
+          summary: '<span class="text-[var(--muted-foreground)]">—</span>',
+        },
+        {
+          label: 'Calls / day',
+          cells: m.rows.map((r) => `<span class="text-[var(--foreground)]">${fmtInt(r.vDay)}</span>`),
+          summary: `<span class="text-[var(--foreground)] font-semibold">${fmtInt(m.weeklyCalls)}</span>`,
+        },
+        {
+          label: 'Calls / hr',
+          cells: m.rows.map((r) => `<span class="text-[var(--muted-foreground)]">${fmtNum(r.vHr, r.vHr % 1 === 0 ? 0 : 1)}</span>`),
+          summary: '<span class="text-[var(--muted-foreground)]">—</span>',
+        },
+        {
+          label: 'Erlangs',
+          cells: m.rows.map((r) => `<span class="text-[var(--muted-foreground)]">${fmtNum(r.erlangs)}</span>`),
+          summary: '<span class="text-[var(--muted-foreground)]">—</span>',
+        },
+        {
+          label: 'Seats',
+          cells: m.rows.map((r) => `<span class="font-semibold text-[var(--foreground)]">${r.seats}</span>`),
+          summary: `<span class="font-semibold text-[var(--foreground)]">${m.peakSeats} peak</span>`,
+        },
+        {
+          label: 'Headcount',
+          cells: m.rows.map((r) => `<span class="font-semibold text-[var(--foreground)]">${r.headcount}</span> <span class="text-xs font-normal text-[var(--muted-foreground)]">(${fmtNum(r.schedExact, 1)})</span>`),
+          summary: `<span class="font-semibold text-[var(--foreground)]">${m.totalHeadcount} roster</span>`,
+        },
+        {
+          label: 'Occupancy',
+          cells: m.rows.map((r) =>
+            r.seats > 0
+              ? `<span class="font-semibold" style="color:${r.occAtSeats > 0.9 ? 'var(--warning)' : 'var(--chart-1)'};">${fmtNum(r.occAtSeats * 100, 1)}%</span>`
+              : '<span class="text-[var(--muted-foreground)]">—</span>'
+          ),
+          summary: `<span class="font-semibold text-[var(--foreground)]">${m.peakSeats > 0 ? fmtNum(m.peak.occAtSeats * 100, 1) + '%' : '—'}</span>`,
+        },
+        {
+          label: `SL (${fmtInt(m.slSec)}s)`,
+          cells: m.rows.map((r) =>
+            r.vDay > 0 && r.Hq > 0 && r.erlangs > 0
+              ? `<span class="font-semibold" style="color:${r.slAtSeats >= m.slTarget - 1e-6 ? 'var(--chart-2)' : 'var(--warning)'};">${fmtNum(r.slAtSeats * 100, 1)}%</span>`
+              : '<span class="text-[var(--muted-foreground)]">—</span>'
+          ),
+          summary: `<span class="font-semibold text-[var(--foreground)]">${m.peak.vDay > 0 && m.peak.Hq > 0 && m.peak.erlangs > 0 ? fmtNum(m.peak.slAtSeats * 100, 1) + '%' : '—'}</span>`,
+        },
+      ];
+
+      els.dayTableBody.innerHTML = metricRows
+        .map((mr, rowIdx) => {
+          const isLast = rowIdx === metricRows.length - 1;
+          return `
+            <tr>
+              <td class="py-2.5 pr-3 font-sans font-medium text-[var(--muted-foreground)] whitespace-nowrap">${mr.label}</td>
+              ${m.rows.map((r, colIdx) => {
+                const isPeak = r.key === m.peak.key && r.vDay > 0 && r.Hq > 0;
+                return `<td class="py-2.5 px-2.5 text-right whitespace-nowrap ${isPeak ? `peak-row${isLast ? ' rounded-b-lg' : ''}` : ''}">${mr.cells[colIdx]}</td>`;
+              }).join('')}
+              <td class="py-2.5 pl-3 text-right border-l border-[var(--border)] whitespace-nowrap">${mr.summary}</td>
+            </tr>
+          `;
+        })
+        .join('');
+      renderSLSectionMetaAndTable(m);
+      renderAllCharts(m);
+      paintSliderTracks();
+    }
+
+    function formatQueueHrs(val) {
+      if (val <= 0) return 'Closed';
+      const txt = Number.isInteger(val) ? String(val) : val.toFixed(1);
+      return `${txt} hr${val === 1 ? '' : 's'}`;
+    }
+
+    function paintSliderTracks() {
+      const sliders = [
+        els.agentHoursSlider,
+        els.ahtSlider,
+        els.shrinkSlider,
+        els.slTargetSlider,
+        ...DAY_GROUPS.map((g) => els.queueHoursEls[g.key]),
+      ];
+      sliders.forEach((s) => {
+        if (!s) return;
+        const min = Number(s.min) || 0;
+        const max = Number(s.max) || 100;
+        const val = Math.min(max, Math.max(min, Number(s.value) || 0));
+        const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+        s.style.background = `linear-gradient(to right, var(--primary) 0%, var(--primary) ${pct.toFixed(1)}%, var(--track-bg) ${pct.toFixed(1)}%, var(--track-bg) 100%)`;
+      });
+
+      DAY_GROUPS.forEach((g) => {
+        const s = els.queueHoursEls[g.key];
+        if (!s) return;
+        const val = Math.min(24, Math.max(0, Number(s.value) || 0));
+        const pct = (val / 24) * 100;
+        const label = formatQueueHrs(val);
+        const valEl = document.getElementById(`hrs-val-${g.key === 'monThu' ? 'mon-thu' : g.key}`);
+        if (valEl) {
+          valEl.textContent = label;
+          valEl.style.color = val <= 0 ? 'var(--muted-foreground)' : 'var(--foreground)';
+        }
+        const wrap = s.closest('.qh-slider-wrap');
+        const tip = wrap ? wrap.querySelector('.qh-float-tip') : null;
+        if (tip) {
+          tip.textContent = label;
+          // Keep tooltip centered over the 18px thumb from 0% to 100%
+          tip.style.left = `calc(${pct.toFixed(2)}% + ${(9 - pct * 0.18).toFixed(2)}px)`;
+        }
+      });
+    }
+
+    // Event Listeners
+    const dayInputMap = [
+      [els.callsMonThu, 'monThu'],
+      [els.callsFri, 'fri'],
+      [els.callsSat, 'sat'],
+      [els.callsSun, 'sun'],
+    ];
+    dayInputMap.forEach(([inputEl, key]) => {
+      inputEl.addEventListener('input', () => {
+        state.calls[key] = Math.max(0, Math.min(500000, Number(inputEl.value) || 0));
+        update();
+      });
+    });
+
+    DAY_GROUPS.forEach((g) => {
+      const hrsSlider = els.queueHoursEls[g.key];
+      const wrap = hrsSlider.closest('.qh-slider-wrap');
+      hrsSlider.addEventListener('input', () => {
+        const val = Math.min(24, Math.max(0, Number(hrsSlider.value) || 0));
+        state.queueHours[g.key] = val;
+        update();
+      });
+      if (wrap) {
+        const startDrag = () => wrap.classList.add('is-dragging');
+        const endDrag = () => wrap.classList.remove('is-dragging');
+        hrsSlider.addEventListener('pointerdown', startDrag);
+        hrsSlider.addEventListener('touchstart', startDrag, { passive: true });
+        window.addEventListener('pointerup', endDrag);
+        window.addEventListener('pointercancel', endDrag);
+        window.addEventListener('touchend', endDrag, { passive: true });
+      }
+    });
+
+    els.agentHoursInput.addEventListener('input', () => {
+      const val = Math.min(24, Math.max(0.5, Number(els.agentHoursInput.value) || 1));
+      state.agentHours = val;
+      els.agentHoursSlider.value = Math.min(12, Math.max(1, val));
+      update();
+    });
+    els.agentHoursSlider.addEventListener('input', () => {
+      state.agentHours = Number(els.agentHoursSlider.value);
+      els.agentHoursInput.value = state.agentHours;
+      update();
+    });
+
+    els.ahtInput.addEventListener('input', () => {
+      const raw = Math.max(0, Number(els.ahtInput.value) || 0);
+      state.ahtSec = state.ahtUnit === 'sec' ? Math.min(7200, raw) : Math.min(7200, raw * 60);
+      els.ahtSlider.value = state.ahtUnit === 'sec'
+        ? Math.min(1200, Math.max(30, state.ahtSec))
+        : Math.min(20, Math.max(0.5, state.ahtSec / 60));
+      update();
+    });
+    els.ahtSlider.addEventListener('input', () => {
+      const raw = Number(els.ahtSlider.value);
+      state.ahtSec = state.ahtUnit === 'sec' ? raw : raw * 60;
+      els.ahtInput.value = state.ahtUnit === 'sec' ? Math.round(state.ahtSec) : Number(raw.toFixed(2));
+      update();
+    });
+
+    function setAhtUnit(unit) {
+      if (state.ahtUnit === unit) return;
+      state.ahtUnit = unit;
+      syncInputsFromState();
+      update();
+    }
+    els.unitSec.addEventListener('click', () => setAhtUnit('sec'));
+    els.unitMin.addEventListener('click', () => setAhtUnit('min'));
+
+    els.shrinkInput.addEventListener('input', () => {
+      const val = Math.min(95, Math.max(0, Number(els.shrinkInput.value) || 0));
+      state.shrinkagePct = val;
+      els.shrinkSlider.value = Math.min(70, Math.max(0, val));
+      update();
+    });
+    els.shrinkSlider.addEventListener('input', () => {
+      state.shrinkagePct = Number(els.shrinkSlider.value);
+      els.shrinkInput.value = state.shrinkagePct;
+      update();
+    });
+
+    els.wd5.addEventListener('click', () => {
+      state.workdaysPerAgent = 5;
+      syncInputsFromState();
+      update();
+    });
+    els.wd6.addEventListener('click', () => {
+      state.workdaysPerAgent = 6;
+      syncInputsFromState();
+      update();
+    });
+
+    els.slTargetInput.addEventListener('input', () => {
+      const val = Math.min(99.9, Math.max(10, Number(els.slTargetInput.value) || 10));
+      state.slTargetPct = val;
+      els.slTargetSlider.value = Math.min(99, Math.max(50, val));
+      update();
+    });
+    els.slTargetSlider.addEventListener('input', () => {
+      state.slTargetPct = Number(els.slTargetSlider.value);
+      els.slTargetInput.value = state.slTargetPct;
+      update();
+    });
+    els.slSecondsInput.addEventListener('input', () => {
+      const val = Math.min(300, Math.max(1, Number(els.slSecondsInput.value) || 1));
+      state.slSeconds = val;
+      update();
+    });
+
+    [
+      ['weekly', els.weeklyChartWrap],
+      ['shrinkage', els.shrinkageChartWrap],
+      ['sl', els.slChartWrap],
+    ].forEach(([mode, wrap]) => {
+      const onMove = (e) => handleChartPointer(mode, e);
+      const onLeave = () => hideTooltip(mode);
+      wrap.addEventListener('mousemove', onMove);
+      wrap.addEventListener('touchstart', onMove, { passive: true });
+      wrap.addEventListener('touchmove', onMove, { passive: true });
+      wrap.addEventListener('mouseleave', onLeave);
+    });
+
+    const segItems = document.querySelectorAll('[data-seg]');
+    segItems.forEach((el) => {
+      el.addEventListener('mouseenter', () => {
+        const target = el.dataset.seg;
+        segItems.forEach((other) => {
+          other.style.opacity = other.dataset.seg === target ? '1' : '0.38';
+        });
+      });
+      el.addEventListener('mouseleave', () => {
+        segItems.forEach((other) => {
+          other.style.opacity = '1';
+        });
+      });
+    });
+
+    els.resetBtn.addEventListener('click', () => {
+      Object.assign(state, DEFAULTS, {
+        calls: { ...DEFAULTS.calls },
+        queueHours: { ...DEFAULTS.queueHours },
+      });
+      syncInputsFromState();
+      update();
+    });
+
+    els.copyBtn.addEventListener('click', async () => {
+      const m = getCurrentModel();
+      const lines = [
+        'Contact Center Staffing & Seats Summary',
+        '---------------------------------------',
+        `Agent working hours / shift: ${fmtNum(m.Ha, m.Ha % 1 === 0 ? 0 : 1)} hrs/day`,
+        `AHT: ${Math.round(m.aht)} sec (${fmtNum(m.aht / 60, 1)} min)`,
+        `Shrinkage (S): ${fmtNum(m.S * 100, 1)}%`,
+        `Target Service Level (SL): ${fmtNum(m.slTarget * 100, m.slTarget * 100 % 1 === 0 ? 0 : 1)}% in ${fmtInt(m.slSec)} sec (Erlang-C driver)`,
+        `Agent workdays / week (W): ${m.W}`,
+        '',
+        'Daily Breakdown:',
+        ...m.rows.map((r) =>
+          `  ${r.label} (${fmtNum(r.Hq, r.Hq % 1 === 0 ? 0 : 1)} hrs open): ${fmtInt(r.vDay)} calls/day (${fmtNum(r.vHr, 1)}/hr) -> ${r.seats} seats, ${r.headcount} shifts (${fmtNum(r.schedExact, 2)} exact), Occ ${r.seats > 0 ? fmtNum(r.occAtSeats * 100, 1) + '%' : '—'}, SL ${r.vDay > 0 && r.Hq > 0 ? fmtNum(r.slAtSeats * 100, 1) + '%' : '—'}`
+        ),
+        '',
+        `Required Seats (peak concurrent logged-in, ${m.peak.shortLabel}): ${m.peakSeats} seats`,
+        `Peak Day Scheduled Shifts (${m.peakHeadcountRow.shortLabel}): ${m.peakDayHeadcount} shifts`,
+        `Total Roster Headcount (${m.W}d/wk): ${m.totalHeadcount} agents`,
+        `Implied Peak Occupancy (${m.peak.shortLabel}): ${m.peakSeats > 0 ? fmtNum(m.peak.occAtSeats * 100, 1) + '%' : '—'}`,
+        `Achieved Peak SL (${fmtInt(m.slSec)}s at ${m.peakSeats} seats, ${m.peak.shortLabel}): ${m.peak.vDay > 0 && m.peak.Hq > 0 ? fmtNum(m.peak.slAtSeats * 100, 1) + '%' : '—'} (ASA: ${m.peak.vDay > 0 && m.peak.Hq > 0 ? fmtNum(m.peak.asaAtSeats, 1) + 's' : '—'})`,
+        `Total weekly calls: ${fmtInt(m.weeklyCalls)}`,
+        `Total weekly scheduled agent-days: ${fmtNum(m.weeklyExactAgentDays, 2)}`,
+      ];
+      const text = lines.join('\n');
+      try {
+        await navigator.clipboard.writeText(text);
+        showCopied();
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showCopied();
+      }
+    });
+
+    function showCopied() {
+      const orig = els.copyLabel.textContent;
+      els.copyLabel.textContent = 'Copied!';
+      setTimeout(() => {
+        els.copyLabel.textContent = orig;
+      }, 1600);
+    }
+
+    let lastChartWidth = 0;
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver((entries) => {
+        const w = Math.round(entries[0]?.contentRect?.width || 0);
+        if (w > 0 && Math.abs(w - lastChartWidth) >= 2) {
+          lastChartWidth = w;
+          renderAllCharts(getCurrentModel());
+        }
+      });
+      ro.observe(els.weeklyChartWrap);
+    }
+
+    syncInputsFromState();
+    update();
+  </script>
+</body>
+</html>

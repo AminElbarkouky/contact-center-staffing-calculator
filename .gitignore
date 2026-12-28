@@ -5,4 +5,7 @@ dist/
 *.apk
 *.exe
 *.zip
+!downloads/*.apk
+!downloads/*.exe
+!downloads/*.zip
 .DS_Store

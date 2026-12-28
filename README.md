@@ -1,26 +1,24 @@
 # Contact Center Staffing & Seats Calculator
 
-Offline Erlang-C contact center staffing and seats calculator — available as a **Mobile App (PWA)**, **Android APK**, **Windows `.exe`**, **macOS `.app`**, **Linux binary**, and **standalone HTML file**.
+Offline Erlang-C contact center staffing and seats calculator — available as a **Live Mobile App (PWA)**, **Android APK**, **Windows `.exe`**, **macOS `.app`**, **Linux binary**, and **standalone HTML file**.
 
 ## Live Mobile App (iPhone & Android)
-Open on your phone (after GitHub Pages is enabled):
+Open on your phone:
 **https://aminelbarkouky.github.io/contact-center-staffing-calculator/**
 
 - **iPhone / iPad (Safari):** Tap **Share (□↑) → Add to Home Screen**
 - **Android (Chrome / Edge):** Tap **Install App** (or menu **⋮ → Install app**)
 
 ## Direct Downloads (v1.0.0)
-Download from the [latest Release](https://github.com/AminElbarkouky/contact-center-staffing-calculator/releases/latest):
-
-| Platform | Download |
-|---|---|
-| **Android (APK, 7.0+)** | `ContactCenterStaffingCalculator.apk` |
-| **Windows (64-bit, GUI)** | `ContactCenterStaffingCalculator.exe` |
-| **macOS (Apple Silicon M1–M4)** | `ContactCenterStaffingCalculator-mac-arm64.zip` |
-| **macOS (Intel)** | `ContactCenterStaffingCalculator-mac-intel.zip` |
-| **Linux (64-bit)** | `ContactCenterStaffingCalculator-linux` |
-| **Standalone Offline HTML** | `contact-center-staffing-calculator.html` |
-| **PWA Package (self-host)** | `contact-center-pwa.zip` |
+| Platform | Size | Direct Download |
+|---|---|---|
+| **Android (APK, 7.0+)** | 82 KB | [ContactCenterStaffingCalculator.apk](https://aminelbarkouky.github.io/contact-center-staffing-calculator/downloads/ContactCenterStaffingCalculator.apk) |
+| **Windows (64-bit, GUI)** | 5.7 MB | [ContactCenterStaffingCalculator.exe](https://aminelbarkouky.github.io/contact-center-staffing-calculator/downloads/ContactCenterStaffingCalculator.exe) |
+| **macOS (Apple Silicon M1–M4)** | 5.3 MB | [ContactCenterStaffingCalculator-mac-arm64.zip](https://aminelbarkouky.github.io/contact-center-staffing-calculator/downloads/ContactCenterStaffingCalculator-mac-arm64.zip) |
+| **macOS (Intel)** | 5.7 MB | [ContactCenterStaffingCalculator-mac-intel.zip](https://aminelbarkouky.github.io/contact-center-staffing-calculator/downloads/ContactCenterStaffingCalculator-mac-intel.zip) |
+| **Linux (64-bit)** | 5.6 MB | [ContactCenterStaffingCalculator-linux](https://aminelbarkouky.github.io/contact-center-staffing-calculator/downloads/ContactCenterStaffingCalculator-linux) |
+| **Standalone Offline HTML** | 102 KB | [contact-center-staffing-calculator.html](https://aminelbarkouky.github.io/contact-center-staffing-calculator/downloads/contact-center-staffing-calculator.html) |
+| **Mobile PWA Bundle (self-host)** | 77 KB | [contact-center-pwa.zip](https://aminelbarkouky.github.io/contact-center-staffing-calculator/downloads/contact-center-pwa.zip) |
 
 ## Features
 - Daily call volumes & queue open-hours sliders (`Mon–Thu`, `Friday`, `Saturday`, `Sunday`)
@@ -37,5 +35,6 @@ Download from the [latest Release](https://github.com/AminElbarkouky/contact-cen
 
 ## Repository Layout
 - `/` — Offline PWA (`index.html`, `manifest.webmanifest`, `sw.js`, `icons/`) served directly by GitHub Pages
+- `downloads/` — Direct HTTPS download files for all platforms
 - `desktop/` — Go desktop wrapper (`main.go`, `go.mod`) embedding the offline calculator
 - `android/` — Lightweight native Android WebView wrapper (`AndroidManifest.xml`, `src/`, `res/`)

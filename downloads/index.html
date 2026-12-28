@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Downloads — Contact Center Staffing Calculator</title>
+  <meta name="theme-color" content="#0b1017" />
+  <link rel="icon" type="image/png" sizes="192x192" href="../icons/icon-192.png" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #0b1017;
+      color: #f1f5f9;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: max(1.5rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(2rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+    }
+    main { max-width: 720px; margin: 0 auto; }
+    h1 { font-size: 1.5rem; font-weight: 650; margin: 0 0 0.35rem; letter-spacing: -0.02em; }
+    .sub { color: #94a3b8; font-size: 0.9rem; margin: 0 0 1.5rem; line-height: 1.45; }
+    .card {
+      background: #121923;
+      border: 1px solid #243244;
+      border-radius: 14px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 1rem;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.28);
+    }
+    .card-pwa {
+      border-color: rgba(56, 189, 248, 0.55);
+      background: #14202f;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-block;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.85rem;
+      padding: 0.55rem 0.95rem;
+      border-radius: 8px;
+      background: #38bdf8;
+      color: #0b1017;
+      white-space: nowrap;
+    }
+    .btn:hover { background: #7dd3fc; }
+    .btn-ghost {
+      background: rgba(56,189,248,0.14);
+      color: #7dd3fc;
+      border: 1px solid rgba(56,189,248,0.45);
+    }
+    .btn-ghost:hover { background: rgba(56,189,248,0.24); color: #f8fafc; }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.8rem 0;
+      border-bottom: 1px solid #243244;
+      flex-wrap: wrap;
+    }
+    .row:last-child { border-bottom: 0; padding-bottom: 0.25rem; }
+    .row:first-child { padding-top: 0.25rem; }
+    .name { font-weight: 600; font-size: 0.95rem; }
+    .meta { font-size: 0.78rem; color: #94a3b8; margin-top: 0.15rem; }
+    .note { font-size: 0.8rem; color: #94a3b8; line-height: 1.5; margin-top: 0.5rem; }
+    .note strong { color: #e2e8f0; }
+    code { font-family: ui-monospace, Menlo, monospace; font-size: 0.76rem; color: #cbd5e1; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Contact Center Staffing &amp; Seats Calculator</h1>
+    <p class="sub">Offline Erlang-C calculator for phone, tablet, and desktop — v1.0.0 direct downloads.</p>
+
+    <div class="card card-pwa">
+      <div>
+        <div class="name">Open Live Mobile App (iPhone &amp; Android PWA)</div>
+        <div class="meta">Works full-screen &amp; offline — Safari: Share → Add to Home Screen · Chrome: Install App</div>
+      </div>
+      <a class="btn" href="../">Open App</a>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <div>
+          <div class="name">Android App (APK)</div>
+          <div class="meta"><code>ContactCenterStaffingCalculator.apk</code> · 82 KB · Android 7.0+ · zero internet permission</div>
+        </div>
+        <a class="btn btn-ghost" href="./ContactCenterStaffingCalculator.apk" download>Download APK</a>
+      </div>
+      <div class="row">
+        <div>
+          <div class="name">Windows Desktop (64-bit)</div>
+          <div class="meta"><code>ContactCenterStaffingCalculator.exe</code> · 5.7 MB · GUI app, no console window</div>
+        </div>
+        <a class="btn btn-ghost" href="./ContactCenterStaffingCalculator.exe" download>Download .exe</a>
+      </div>
+      <div class="row">
+        <div>
+          <div class="name">macOS — Apple Silicon (M1–M4)</div>
+          <div class="meta"><code>ContactCenterStaffingCalculator-mac-arm64.zip</code> · 5.3 MB · .app bundle</div>
+        </div>
+        <a class="btn btn-ghost" href="./ContactCenterStaffingCalculator-mac-arm64.zip" download>Download Mac</a>
+      </div>
+      <div class="row">
+        <div>
+          <div class="name">macOS — Intel</div>
+          <div class="meta"><code>ContactCenterStaffingCalculator-mac-intel.zip</code> · 5.7 MB · .app bundle</div>
+        </div>
+        <a class="btn btn-ghost" href="./ContactCenterStaffingCalculator-mac-intel.zip" download>Download Intel</a>
+      </div>
+      <div class="row">
+        <div>
+          <div class="name">Linux (64-bit)</div>
+          <div class="meta"><code>ContactCenterStaffingCalculator-linux</code> · 5.6 MB · standalone binary</div>
+        </div>
+        <a class="btn btn-ghost" href="./ContactCenterStaffingCalculator-linux" download>Download Linux</a>
+      </div>
+      <div class="row">
+        <div>
+          <div class="name">Standalone Offline HTML</div>
+          <div class="meta"><code>contact-center-staffing-calculator.html</code> · 102 KB · works in any browser</div>
+        </div>
+        <a class="btn btn-ghost" href="./contact-center-staffing-calculator.html" download>Download HTML</a>
+      </div>
+      <div class="row">
+        <div>
+          <div class="name">Mobile PWA Bundle (Self-Host)</div>
+          <div class="meta"><code>contact-center-pwa.zip</code> · 77 KB · index, manifest, sw.js &amp; PNG icons</div>
+        </div>
+        <a class="btn btn-ghost" href="./contact-center-pwa.zip" download>Download Zip</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="name">First-launch notes</div>
+      <p class="note">
+        <strong>Android APK:</strong> Allow installing unknown apps if prompted; on Play Protect tap <em>More details → Install anyway</em>.<br/>
+        <strong>Windows .exe:</strong> If SmartScreen warns, click <em>More info → Run anyway</em>.<br/>
+        <strong>macOS .app:</strong> Unzip, then right-click → <em>Open</em> the first time.
+      </p>
+    </div>
+  </main>
+</body>
+</html>
